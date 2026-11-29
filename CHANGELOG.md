@@ -1,5 +1,24 @@
 # Changelog — Melvor2-MCP
 
+## V0.0.3-0117a (2026-11-29)
+
+> **MCP 插件版本**：`V0.0.3`（共 28 个 MCP 工具）  
+> **适配游戏版本**：`Melvor Idle 2 v0.11.7-alpha`（`0117a`，Godot 4.7.2 / `SaveVersion 32`）  
+> **内置桥接版本**：`Melvor2BridgeHook v2.3.0`
+
+### 核心更新内容
+- **灵巧死亡风险保护与主动智能自动进食（Proactive Auto-Eat）**：
+  - **离线静态校验**：`plan_validator.py` 新增灵巧（Agility）赛道 Max Hit 死亡风险校验，结合玩家当前最大生命值与自带 Auto-Eat 阈值拦截致命赛道配置。
+  - **游戏内实时护卫（`PlanScheduler v2.3.0`）**：启动赛道前自动执行实时 Max Hit 安全拦截与预补血；订阅 `Combat.Player.GlobalHealth.SelfCurrentChanged` 在每次扣血当帧即时调用 `ManualEat()` 维持血线高于 Max Hit，缺粮或补血失败时立刻安全停步并暂停计划。
+- **修复专精任务解析（Issue #1）**：
+  - `knowledge/generate.py`、`plan_validator.py` 与 `server.py` 完整解析全部 **35 类**专精任务目标、**7 类 `Conditions`**（战斗等级区间、敌我流派/架势、屠魔任务、激活祷告消耗、护甲/护盾）及 `ConditionGoal`/`TriggerGoal`，消除 `target` 为空与描述断层，实时/离线 `get_mastery_tasks` 均输出结构化条件字段。
+- **补齐占星与全量知识库模块 + SaveVersion 32 离线存档修复**：
+  - 新增 `get_astrology` MCP 工具（总计 28 个工具）与桥接 `GET /astrology` 接口；新增 `knowledge/data/astrology_index.json`（12 星座 240 节点 ID 与知识阈值）与 `knowledge/data/agility_index.json`（370 障碍 Max Hit 与捷径）。
+  - 离线存档解析器（`save_parser.py`）新增 `Astrology`、`Statistics`、`Combat.Player` 解码，并修复 `SaveVersion 32` 银行标签图标导致的离线仓库解析失败问题。
+  - 全面补全知识库文档：`skills/astrology.md`、`skills/agility.md`、战斗附魔/被动/三角与元素克制、农耕地块、牧场土地/围栏/升级、狩猎区域与稀有物种、偷窃掉落表与干扰装置、铁砧/星界供奉模式，以及按技能分组的 175 个 `ToolbeltSlot` ID；顺带修复 `GameOperations.AutoDetectToolbeltSlot`（`FitsInSlot`/`FitsType`）。
+
+---
+
 ## V0.0.2-0117a (2026-11-25)
 
 > **MCP 插件版本**：`V0.0.2`  

@@ -57,7 +57,7 @@ namespace Melvor2Bridge
     internal static class Bridge
     {
         public const int Port = 17817;
-        public const string BridgeVersion = "2.2.0";
+        public const string BridgeVersion = "2.3.0";
 
         private static WeakReference _gameRef;
         private static readonly Queue<Action> _mainJobs = new Queue<Action>();
@@ -164,6 +164,9 @@ namespace Melvor2Bridge
                         break;
                     case "/mastery":
                         json = Safe(() => StateQueries.BuildMastery(query["skill"]));
+                        break;
+                    case "/astrology":
+                        json = Safe(() => StateQueries.BuildAstrology(query["constellation"]));
                         break;
                     case "/probe":
                         json = Safe(() => StateQueries.Probe(body));

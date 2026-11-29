@@ -227,10 +227,10 @@
 
 | ID | 名称 | 等级 | 经验 | 间隔(s) | 步骤 | 材料 | 产物 | 需求 |
 |---|---|---|---|---|---|---|---|---|
-| `MelvorBase:IronsteelBar` | Ironsteel Bar | 50 | 23 | 2.5 | 1 | 3× Iron Ore, Coal | Ironsteel Bar | AstrologyMajorNodeUnlocked({'MajorNode': 'IridanMajor2'}) |
-| `MelvorBase:MeteoriteBar` | Meteorite Bar | 75 | 54 | 2.5 | 1 | Meteorite Ore, 10× Coal | Meteorite Bar | AstrologyMajorNodeUnlocked({'MajorNode': 'IridanMajor2'}) |
-| `MelvorBase:DragonruneBar` | Dragonrune Bar | 92 | 136 | 2.5 | 1 | 3× Dragonite Ore, Runite Ore, 12× Coal | Dragonrune Bar | AstrologyMajorNodeUnlocked({'MajorNode': 'IridanMajor2'}) |
-| `MelvorBase:RefinedMeteoriteBar` | Refined Meteorite Bar | 92 | 84 | 2.5 | 1 | 2× Meteorite Ore, 10× Coal, Golden Stardust | Refined Meteorite Bar | AstrologyMajorNodeUnlocked({'MajorNode': 'IridanMajor2'}) |
+| `MelvorBase:IronsteelBar` | Ironsteel Bar | 50 | 23 | 2.5 | 1 | 3× Iron Ore, Coal | Ironsteel Bar | 占星主节点:IridanMajor2 |
+| `MelvorBase:MeteoriteBar` | Meteorite Bar | 75 | 54 | 2.5 | 1 | Meteorite Ore, 10× Coal | Meteorite Bar | 占星主节点:IridanMajor2 |
+| `MelvorBase:DragonruneBar` | Dragonrune Bar | 92 | 136 | 2.5 | 1 | 3× Dragonite Ore, Runite Ore, 12× Coal | Dragonrune Bar | 占星主节点:IridanMajor2 |
+| `MelvorBase:RefinedMeteoriteBar` | Refined Meteorite Bar | 92 | 84 | 2.5 | 1 | 2× Meteorite Ore, 10× Coal, Golden Stardust | Refined Meteorite Bar | 占星主节点:IridanMajor2 |
 
 ## SmithingWeapons
 
@@ -284,3 +284,9 @@
 | `MelvorBase:RefinedMeteoriteMorningStar` | Refined Meteorite Morning Star | 92 | 186 | 2.0 | 10 | Refined Meteorite Bar | Refined Meteorite Morning Star |  |
 | `MelvorBase:DragonruneGreatsword` | Dragonrune Greatsword | 94 | 584 | 2.0 | 11 | 4× Dragonrune Bar | Dragonrune Greatsword |  |
 | `MelvorBase:RefinedMeteoriteTwinBlades` | Refined Meteorite Twin Blades | 96 | 450 | 2.0 | 12 | 4× Refined Meteorite Bar | Refined Meteorite Twin Blades |  |
+
+## 献祭铁砧奖励模式（Sacrificial Anvil）
+
+- **ID**：`MelvorBase:SacrificialAnvil` | **解锁要求**：占星主节点:IridanMajor1
+- **适用分类**：
+- **效果**：额外 XP ×1.1 (权重 49999) · 额外售价 ×1.1 (权重 49999) · 收集品 (权重 2): Mithril Helmet (c)(w=5), Mithril Platebody (c)(w=5), Mithril Platelegs (c)(w=5), Mithril Boots (c)(w=5), Adamant Helmet (c)(w=4), Adamant Platebody (c)(w=4), Adamant Platelegs (c)(w=4), Adamant Boots (c)(w=4), Rune Helmet (c)(w=3), Rune Platebody (c)(w=3), Rune Platelegs (c)(w=3), Rune Boots (c)(w=3), Dawnsteel Helmet (c)(w=2), Dawnsteel Platebody (c)(w=2), Dawnsteel Platelegs (c)(w=2), Dawnsteel Boots (c)(w=2), Dragon Helmet (c)(w=1), Dragon Platebody (c)(w=1), Dragon Platelegs (c)(w=1), Dragon Boots (c)(w=1)

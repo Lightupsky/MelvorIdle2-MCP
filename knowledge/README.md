@@ -14,7 +14,7 @@
 - **商店（Shop）**：499 件（含**真实价格**、限购、解锁条件与加成，见 `skills/shop.md`）
 - **战斗（Combat）**：64 区域 / 14 地下城 / 192 敌人与掉落表 / 48 法术 / 41 祷告 / 10 屠魔大师（见 `skills/combat.md`）
 - **装备套装 / 升级 / 宠物**：42 套装 / 124 升级 / 36 宠物（见 `skills/upgrades.md`）
-- **跨系统物品联动**：519 条（见 `interlinks.md`）
+- **跨系统物品联动**：543 条（见 `interlinks.md`）
 
 ## 文档导航（MCP `browse_knowledge(topic)`）
 

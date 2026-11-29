@@ -172,18 +172,18 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:BankSpaceCombat1` | +50 Bank Slots | 25,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× HobgolbinCamp |
-| `MelvorBase:BankSpaceCombat2` | +50 Bank Slots | 50,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× HarvestFarm |
-| `MelvorBase:BankSpaceCombat3` | +50 Bank Slots | 100,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× VenomPit |
-| `MelvorBase:BankSpaceCombat4` | +50 Bank Slots | 200,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× MurkwoodLair |
-| `MelvorBase:BankSpaceCombat5` | +50 Bank Slots | 250,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× BlackstoneGauntlet |
-| `MelvorBase:BankSpaceCombat6` | +50 Bank Slots | 500,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× GlowsquidCaverns |
-| `MelvorBase:BankSpaceCombat7` | +50 Bank Slots | 750,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× BlightedScar |
-| `MelvorBase:BankSpaceCombat8` | +50 Bank Slots | 1,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× ShiftsandRuins |
-| `MelvorBase:BankSpaceCombat9` | +50 Bank Slots | 2,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× BlackDragonsLair |
-| `MelvorBase:BankSpaceCombat10` | +50 Bank Slots | 3,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× BloodSanctum |
-| `MelvorBase:BankSpaceCombat11` | +50 Bank Slots | 4,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× WurmHunt |
-| `MelvorBase:BankSpaceCombat12` | +50 Bank Slots | 5,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | Clear 10× KrakensDomain |
+| `MelvorBase:BankSpaceCombat1` | +50 Bank Slots | 25,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× HobgolbinCamp |
+| `MelvorBase:BankSpaceCombat2` | +50 Bank Slots | 50,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× HarvestFarm |
+| `MelvorBase:BankSpaceCombat3` | +50 Bank Slots | 100,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× VenomPit |
+| `MelvorBase:BankSpaceCombat4` | +50 Bank Slots | 200,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× MurkwoodLair |
+| `MelvorBase:BankSpaceCombat5` | +50 Bank Slots | 250,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× BlackstoneGauntlet |
+| `MelvorBase:BankSpaceCombat6` | +50 Bank Slots | 500,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× GlowsquidCaverns |
+| `MelvorBase:BankSpaceCombat7` | +50 Bank Slots | 750,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× BlightedScar |
+| `MelvorBase:BankSpaceCombat8` | +50 Bank Slots | 1,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× ShiftsandRuins |
+| `MelvorBase:BankSpaceCombat9` | +50 Bank Slots | 2,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× BlackDragonsLair |
+| `MelvorBase:BankSpaceCombat10` | +50 Bank Slots | 3,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× BloodSanctum |
+| `MelvorBase:BankSpaceCombat11` | +50 Bank Slots | 4,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× WurmHunt |
+| `MelvorBase:BankSpaceCombat12` | +50 Bank Slots | 5,000,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× KrakensDomain |
 | `MelvorBase:BankSpaceAlpha` | Alpha Bank Slots | 1 Gold Pieces | 1 | FlatMaxStacks:1650 |  |
 | `MelvorBase:BankSpaceWoodcutting1` | +20 Bank Slots | 5,000 Gold Pieces | 1 | FlatMaxStacks:20 | Woodcutting Lv.20 |
 | `MelvorBase:BankSpaceFiremaking1` | +20 Bank Slots | 5,000 Gold Pieces | 1 | FlatMaxStacks:20 | Firemaking Lv.20 |
@@ -254,23 +254,23 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:Bowstring` | Bowstring | Flax | ∞ | Bowstring | MasteryGuildRank({'Rank': 'SkilledCrafter'}) |
-| `MelvorBase:EmptyLantern` | Empty Lantern | 5× Molten Glass | ∞ | 8× Empty Lantern | MasteryGuildRank({'Rank': 'SkilledCrafter'}) |
-| `MelvorBase:GlassJar` | Glass Jar | 2× Molten Glass | ∞ | Glass Jar | MasteryGuildRank({'Rank': 'SkilledCrafter'}) |
-| `MelvorBase:PackofVials1` | Pack of Vials | 2× Molten Glass | ∞ | 20× Pack of Vials | MasteryGuildRank({'Rank': 'SkilledCrafter'}) |
-| `MelvorBase:UnpoweredOrb` | Unpowered Orb | 3× Molten Glass | ∞ | Unpowered Orb | MasteryGuildRank({'Rank': 'SkilledCrafter'}) |
+| `MelvorBase:Bowstring` | Bowstring | Flax | ∞ | Bowstring | MasteryRank:SkilledCrafter |
+| `MelvorBase:EmptyLantern` | Empty Lantern | 5× Molten Glass | ∞ | 8× Empty Lantern | MasteryRank:SkilledCrafter |
+| `MelvorBase:GlassJar` | Glass Jar | 2× Molten Glass | ∞ | Glass Jar | MasteryRank:SkilledCrafter |
+| `MelvorBase:PackofVials1` | Pack of Vials | 2× Molten Glass | ∞ | 20× Pack of Vials | MasteryRank:SkilledCrafter |
+| `MelvorBase:UnpoweredOrb` | Unpowered Orb | 3× Molten Glass | ∞ | Unpowered Orb | MasteryRank:SkilledCrafter |
 
 ## Items & Materials (`CookingItemsMaterials`)
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:BasicDough` | Basic Dough | Bucket of Water, Flour | ∞ | Basic Dough | MasteryGuildRank({'Rank': 'SkilledChef'}) |
-| `MelvorBase:Bread` | Bread | Bucket of Water, Flour, Milk | ∞ | Bread | MasteryGuildRank({'Rank': 'SkilledChef'}) |
-| `MelvorBase:CakeBase` | Cake Base | Bucket of Water, 2× Flour, 2× Milk, 2× Egg, 2× Sugar | ∞ | Cake Base | MasteryGuildRank({'Rank': 'SkilledChef'}) |
-| `MelvorBase:Cheese` | Cheese | Milk | ∞ | Cheese | MasteryGuildRank({'Rank': 'SkilledChef'}) |
-| `MelvorBase:SoupBase` | Soup Base | Bucket of Water, Onion, Garlic | ∞ | Soup Base | MasteryGuildRank({'Rank': 'SkilledChef'}) |
-| `MelvorBase:SushiBase` | Sushi Base | Grain, Seaweed | ∞ | Sushi Base | MasteryGuildRank({'Rank': 'SkilledChef'}) |
-| `MelvorBase:SweetDough` | Sweet Dough | Bucket of Water, Flour, Milk, Egg, Sugar | ∞ | Sweet Dough | MasteryGuildRank({'Rank': 'SkilledChef'}) |
+| `MelvorBase:BasicDough` | Basic Dough | Bucket of Water, Flour | ∞ | Basic Dough | MasteryRank:SkilledChef |
+| `MelvorBase:Bread` | Bread | Bucket of Water, Flour, Milk | ∞ | Bread | MasteryRank:SkilledChef |
+| `MelvorBase:CakeBase` | Cake Base | Bucket of Water, 2× Flour, 2× Milk, 2× Egg, 2× Sugar | ∞ | Cake Base | MasteryRank:SkilledChef |
+| `MelvorBase:Cheese` | Cheese | Milk | ∞ | Cheese | MasteryRank:SkilledChef |
+| `MelvorBase:SoupBase` | Soup Base | Bucket of Water, Onion, Garlic | ∞ | Soup Base | MasteryRank:SkilledChef |
+| `MelvorBase:SushiBase` | Sushi Base | Grain, Seaweed | ∞ | Sushi Base | MasteryRank:SkilledChef |
+| `MelvorBase:SweetDough` | Sweet Dough | Bucket of Water, Flour, Milk, Egg, Sugar | ∞ | Sweet Dough | MasteryRank:SkilledChef |
 
 ## Cooking Tools (`CookingTools`)
 
@@ -353,16 +353,16 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:CopperArrows` | Copper Arrows | 15 Gold Pieces | ∞ | Copper Arrows | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
-| `MelvorBase:CopperJavelin` | Copper Javelin | 25 Gold Pieces | ∞ | Copper Javelin | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
-| `MelvorBase:HeadlessArrows` | Headless Arrows | 40 Gold Pieces, Feathers | ∞ | 10× Headless Arrows | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
-| `MelvorBase:IronArrows` | Iron Arrows | 25 Gold Pieces | ∞ | Iron Arrows | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
-| `MelvorBase:IronJavelin` | Iron Javelin | 40 Gold Pieces | ∞ | Iron Javelin | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
-| `MelvorBase:OakBoomerang` | Oak Boomerang | 50 Gold Pieces | ∞ | Oak Boomerang | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
-| `MelvorBase:SteelArrows` | Steel Arrows | 35 Gold Pieces | ∞ | Steel Arrows | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
-| `MelvorBase:SteelJavelin` | Steel Javelin | 60 Gold Pieces | ∞ | Steel Javelin | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
-| `MelvorBase:TopazBolts` | Topaz Bolts | 105 Gold Pieces | ∞ | Topaz Bolts | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
-| `MelvorBase:WillowBoomerang` | Willow Boomerang | 65 Gold Pieces | ∞ | Willow Boomerang | MasteryGuildRank({'Rank': 'SkilledFletcher'}) |
+| `MelvorBase:CopperArrows` | Copper Arrows | 15 Gold Pieces | ∞ | Copper Arrows | MasteryRank:SkilledFletcher |
+| `MelvorBase:CopperJavelin` | Copper Javelin | 25 Gold Pieces | ∞ | Copper Javelin | MasteryRank:SkilledFletcher |
+| `MelvorBase:HeadlessArrows` | Headless Arrows | 40 Gold Pieces, Feathers | ∞ | 10× Headless Arrows | MasteryRank:SkilledFletcher |
+| `MelvorBase:IronArrows` | Iron Arrows | 25 Gold Pieces | ∞ | Iron Arrows | MasteryRank:SkilledFletcher |
+| `MelvorBase:IronJavelin` | Iron Javelin | 40 Gold Pieces | ∞ | Iron Javelin | MasteryRank:SkilledFletcher |
+| `MelvorBase:OakBoomerang` | Oak Boomerang | 50 Gold Pieces | ∞ | Oak Boomerang | MasteryRank:SkilledFletcher |
+| `MelvorBase:SteelArrows` | Steel Arrows | 35 Gold Pieces | ∞ | Steel Arrows | MasteryRank:SkilledFletcher |
+| `MelvorBase:SteelJavelin` | Steel Javelin | 60 Gold Pieces | ∞ | Steel Javelin | MasteryRank:SkilledFletcher |
+| `MelvorBase:TopazBolts` | Topaz Bolts | 105 Gold Pieces | ∞ | Topaz Bolts | MasteryRank:SkilledFletcher |
+| `MelvorBase:WillowBoomerang` | Willow Boomerang | 65 Gold Pieces | ∞ | Willow Boomerang | MasteryRank:SkilledFletcher |
 
 ## General Firemaking Upgrades (`FiremakingGeneralUpgrades`)
 
@@ -437,8 +437,8 @@
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
 | `MelvorBase:BattleLoadout` | Battle Loadout | 10,000 Gold Pieces | 1 |  | Attack Lv.10, Ranged Lv.10, Magic Lv.10 |
-| `MelvorBase:AutoEat2` | Auto Eat 2 | 500,000 Gold Pieces | 1 | Global.:0.05; Global.:0.05 | Hitpoints Lv.40, Clear 2× VenomPit |
-| `MelvorBase:AutoEat3` | Auto Eat 3 | 10,000,000 Gold Pieces | 1 | Global.:0.05; Global.:0.05 | Shop:Auto Eat 2, Hitpoints Lv.80, Clear 10× BlackstoneGauntlet |
+| `MelvorBase:AutoEat2` | Auto Eat 2 | 500,000 Gold Pieces | 1 | Global.:0.05; Global.:0.05 | Hitpoints Lv.40, 通关 2× VenomPit |
+| `MelvorBase:AutoEat3` | Auto Eat 3 | 10,000,000 Gold Pieces | 1 | Global.:0.05; Global.:0.05 | Shop:Auto Eat 2, Hitpoints Lv.80, 通关 10× BlackstoneGauntlet |
 
 ## Herblore Research (`HerbloreResearch`)
 
@@ -475,13 +475,13 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:BasicButterflyKit` | Basic Butterfly Kit | 60 Gold Pieces | ∞ | Basic Butterfly Kit | MasteryGuildRank({'Rank': 'SkilledHunter'}) |
-| `MelvorBase:BasicLargeBirdNet` | Basic Large Bird Net | 287 Gold Pieces | ∞ | Basic Large Bird Net | MasteryGuildRank({'Rank': 'SkilledHunter'}) |
-| `MelvorBase:BasicNet` | Basic Net | 65 Gold Pieces | ∞ | Basic Net | MasteryGuildRank({'Rank': 'SkilledHunter'}) |
-| `MelvorBase:BasicPitfallTrap` | Basic Pitfall Trap | 345 Gold Pieces | ∞ | Basic Pitfall Trap | MasteryGuildRank({'Rank': 'SkilledHunter'}) |
-| `MelvorBase:BasicSmallBirdCatcher` | Basic Small Bird Catcher | 100 Gold Pieces | ∞ | Basic Small Bird Catcher | MasteryGuildRank({'Rank': 'SkilledHunter'}) |
-| `MelvorBase:BasicSnare` | Basic Snare | 20 Gold Pieces | ∞ | Basic Snare | MasteryGuildRank({'Rank': 'SkilledHunter'}) |
-| `MelvorBase:BasicSpiritBox` | Basic Spirit Box | 1,000 Gold Pieces | ∞ | Basic Spirit Box | MasteryGuildRank({'Rank': 'SkilledHunter'}) |
+| `MelvorBase:BasicButterflyKit` | Basic Butterfly Kit | 60 Gold Pieces | ∞ | Basic Butterfly Kit | MasteryRank:SkilledHunter |
+| `MelvorBase:BasicLargeBirdNet` | Basic Large Bird Net | 287 Gold Pieces | ∞ | Basic Large Bird Net | MasteryRank:SkilledHunter |
+| `MelvorBase:BasicNet` | Basic Net | 65 Gold Pieces | ∞ | Basic Net | MasteryRank:SkilledHunter |
+| `MelvorBase:BasicPitfallTrap` | Basic Pitfall Trap | 345 Gold Pieces | ∞ | Basic Pitfall Trap | MasteryRank:SkilledHunter |
+| `MelvorBase:BasicSmallBirdCatcher` | Basic Small Bird Catcher | 100 Gold Pieces | ∞ | Basic Small Bird Catcher | MasteryRank:SkilledHunter |
+| `MelvorBase:BasicSnare` | Basic Snare | 20 Gold Pieces | ∞ | Basic Snare | MasteryRank:SkilledHunter |
+| `MelvorBase:BasicSpiritBox` | Basic Spirit Box | 1,000 Gold Pieces | ∞ | Basic Spirit Box | MasteryRank:SkilledHunter |
 
 ## HuntingTools (`HuntingTools`)
 
@@ -625,12 +625,12 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:DragonBoneAmmoSupply` | Dragon Bone Ammo Supply | 80,000 Slayer Coins | ∞ | 500× Dragon Bone Arrow, 500× Dragon Bone Bolts | Clear 5× BlackDragonsLair, Slayer(Telbran)≥15 |
-| `MelvorBase:BasicSlayerGauntlet` | Basic Slayer Gauntlet | 12,067 Slayer Coins, Steel Gloves, Studded Leather Vambraces, Basic Wizard Mitts | ∞ | Basic Slayer Gauntlet | Slayer Lv.20, Slayer(Allevia)≥15 |
-| `MelvorBase:BoneAmmoSupply` | Bone Ammo Supply | 20,000 Slayer Coins | ∞ | 500× Bone Arrow, 500× Bone Bolts | Slayer Lv.35, Slayer(Galan)≥15 |
+| `MelvorBase:DragonBoneAmmoSupply` | Dragon Bone Ammo Supply | 80,000 Slayer Coins | ∞ | 500× Dragon Bone Arrow, 500× Dragon Bone Bolts | 通关 5× BlackDragonsLair, 屠魔大师 Telbran 完成任务 ≥ 15 |
+| `MelvorBase:BasicSlayerGauntlet` | Basic Slayer Gauntlet | 12,067 Slayer Coins, Steel Gloves, Studded Leather Vambraces, Basic Wizard Mitts | ∞ | Basic Slayer Gauntlet | Slayer Lv.20, 屠魔大师 Allevia 完成任务 ≥ 15 |
+| `MelvorBase:BoneAmmoSupply` | Bone Ammo Supply | 20,000 Slayer Coins | ∞ | 500× Bone Arrow, 500× Bone Bolts | Slayer Lv.35, 屠魔大师 Galan 完成任务 ≥ 15 |
 | `MelvorBase:SlayerChallengeContract` | Slayer Challenge Contract | 400 Slayer Coins | ∞ | 200× Slayer Challenge Contract | Slayer Lv.40 |
-| `MelvorBase:BasicFoodResupply` | Basic Food Resupply | 15,000 Slayer Coins | ∞ | 20× Salmon, 20× Lobster | Slayer Lv.45, Slayer(Galan)≥15 |
-| `MelvorBase:BasicRuneSupply` | Basic Rune Supply | 10,000 Slayer Coins | ∞ | 150× Body Rune, 150× Death Rune | Slayer Lv.45, Slayer(Galan)≥15 |
+| `MelvorBase:BasicFoodResupply` | Basic Food Resupply | 15,000 Slayer Coins | ∞ | 20× Salmon, 20× Lobster | Slayer Lv.45, 屠魔大师 Galan 完成任务 ≥ 15 |
+| `MelvorBase:BasicRuneSupply` | Basic Rune Supply | 10,000 Slayer Coins | ∞ | 150× Body Rune, 150× Death Rune | Slayer Lv.45, 屠魔大师 Galan 完成任务 ≥ 15 |
 | `MelvorBase:DesertHat` | Desert Hat | 20,000 Slayer Coins, 1500× Leather, 2500× Reinforced String | ∞ | Desert Hat | Slayer Lv.60 |
 | `MelvorBase:BloodEssence` | Blood Essence | 50 Slayer Coins | ∞ | Blood Essence | Slayer Lv.75 |
 
@@ -638,17 +638,17 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:CombatToolbelt` | Combat Toolbelt | 10,000 Gold Pieces, 10,000 Slayer Coins, 250× Leather | 1 |  | Clear 10× HobgolbinCamp |
+| `MelvorBase:CombatToolbelt` | Combat Toolbelt | 10,000 Gold Pieces, 10,000 Slayer Coins, 250× Leather | 1 |  | 通关 10× HobgolbinCamp |
 | `MelvorBase:SlayerLoadout` | Slayer Loadout | 5,000 Slayer Coins | 1 |  | Slayer Lv.15 |
-| `MelvorBase:ExtendedCombatToolbelt1` | Extended Toolbelt | 750,000 Gold Pieces, 1,000,000 Slayer Coins, 500× Red Dragonhide Leather, 500× Dawnsteel Bar | 1 |  | Slayer Lv.75, Slayer(Hans)≥5 |
+| `MelvorBase:ExtendedCombatToolbelt1` | Extended Toolbelt | 750,000 Gold Pieces, 1,000,000 Slayer Coins, 500× Red Dragonhide Leather, 500× Dawnsteel Bar | 1 |  | Slayer Lv.75, 屠魔大师 Hans 完成任务 ≥ 5 |
 
 ## Slayer Permits (`SlayerPermits`)
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:CopperSlayerPermit` | Copper Slayer Permit | 25,000 Gold Pieces, 10,000 Slayer Coins | 1 | PercentRewardCurrency:0.03; PercentRerollCost:-0.05 | Clear 10× HarvestFarm, Slayer(Satsgar)≥5 |
-| `MelvorBase:GoldSlayerPermit` | Gold Slayer Permit | 3,000,000 Gold Pieces, 1,000,000 Slayer Coins | 1 | PercentRewardCurrency:0.04; PercentRerollCost:-0.05; PercentMaxHit:0.03 | Clear 25× BlackDragonsLair, Slayer(Telbran)≥5, Shop:Silver Slayer Permit |
-| `MelvorBase:SilverSlayerPermit` | Silver Slayer Permit | 500,000 Gold Pieces, 150,000 Slayer Coins | 1 | PercentRewardCurrency:0.04; PercentRerollCost:-0.05; PercentBlockCost:-0.1 | Clear 15× MurkwoodLair, Slayer(Hans)≥5, Shop:Copper Slayer Permit |
+| `MelvorBase:CopperSlayerPermit` | Copper Slayer Permit | 25,000 Gold Pieces, 10,000 Slayer Coins | 1 | PercentRewardCurrency:0.03; PercentRerollCost:-0.05 | 通关 10× HarvestFarm, 屠魔大师 Satsgar 完成任务 ≥ 5 |
+| `MelvorBase:GoldSlayerPermit` | Gold Slayer Permit | 3,000,000 Gold Pieces, 1,000,000 Slayer Coins | 1 | PercentRewardCurrency:0.04; PercentRerollCost:-0.05; PercentMaxHit:0.03 | 通关 25× BlackDragonsLair, 屠魔大师 Telbran 完成任务 ≥ 5, Shop:Silver Slayer Permit |
+| `MelvorBase:SilverSlayerPermit` | Silver Slayer Permit | 500,000 Gold Pieces, 150,000 Slayer Coins | 1 | PercentRewardCurrency:0.04; PercentRerollCost:-0.05; PercentBlockCost:-0.1 | 通关 15× MurkwoodLair, 屠魔大师 Hans 完成任务 ≥ 5, Shop:Copper Slayer Permit |
 
 ## Smithing Tools (`SmithingTools`)
 
@@ -667,14 +667,14 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:TanBlackDragonhide` | Tan Black Dragonhide | 200 Gold Pieces, Cowhide, Black Dragonhide | ∞ | Black Dragonhide Leather | MasteryGuildRank({'Rank': 'VeteranCrafter'}) |
-| `MelvorBase:TanBlueDragonhide` | Tan Blue Dragonhide | 80 Gold Pieces, Cowhide, Blue Dragonhide | ∞ | Blue Dragonhide Leather | MasteryGuildRank({'Rank': 'VeteranCrafter'}) |
-| `MelvorBase:TanCaribouHide` | Tan Caribou Hide | 400 Gold Pieces, Cowhide, Caribou Hide | ∞ | Caribou Leather | MasteryGuildRank({'Rank': 'VeteranCrafter'}) |
-| `MelvorBase:TanLeather` | Tan Cowhide | 5 Gold Pieces, Cowhide | ∞ | Leather | MasteryGuildRank({'Rank': 'VeteranCrafter'}) |
-| `MelvorBase:TanElkHide` | Tan Elk Hide | 170 Gold Pieces, Cowhide, Elk Hide | ∞ | Elk Leather | MasteryGuildRank({'Rank': 'VeteranCrafter'}) |
-| `MelvorBase:TanGreenDragonhide` | Tan Green Dragonhide | 60 Gold Pieces, Cowhide, Green Dragonhide | ∞ | Green Dragonhide Leather | MasteryGuildRank({'Rank': 'VeteranCrafter'}) |
-| `MelvorBase:TanRedDragonhide` | Tan Red Dragonhide | 120 Gold Pieces, Cowhide, Red Dragonhide | ∞ | Red Dragonhide Leather | MasteryGuildRank({'Rank': 'VeteranCrafter'}) |
-| `MelvorBase:TanStripedHyenaHide` | Tan Striped Hyena Hide | 70 Gold Pieces, Cowhide, Striped Hyena Hide | ∞ | Striped Hyena Leather | MasteryGuildRank({'Rank': 'VeteranCrafter'}) |
+| `MelvorBase:TanBlackDragonhide` | Tan Black Dragonhide | 200 Gold Pieces, Cowhide, Black Dragonhide | ∞ | Black Dragonhide Leather | MasteryRank:VeteranCrafter |
+| `MelvorBase:TanBlueDragonhide` | Tan Blue Dragonhide | 80 Gold Pieces, Cowhide, Blue Dragonhide | ∞ | Blue Dragonhide Leather | MasteryRank:VeteranCrafter |
+| `MelvorBase:TanCaribouHide` | Tan Caribou Hide | 400 Gold Pieces, Cowhide, Caribou Hide | ∞ | Caribou Leather | MasteryRank:VeteranCrafter |
+| `MelvorBase:TanLeather` | Tan Cowhide | 5 Gold Pieces, Cowhide | ∞ | Leather | MasteryRank:VeteranCrafter |
+| `MelvorBase:TanElkHide` | Tan Elk Hide | 170 Gold Pieces, Cowhide, Elk Hide | ∞ | Elk Leather | MasteryRank:VeteranCrafter |
+| `MelvorBase:TanGreenDragonhide` | Tan Green Dragonhide | 60 Gold Pieces, Cowhide, Green Dragonhide | ∞ | Green Dragonhide Leather | MasteryRank:VeteranCrafter |
+| `MelvorBase:TanRedDragonhide` | Tan Red Dragonhide | 120 Gold Pieces, Cowhide, Red Dragonhide | ∞ | Red Dragonhide Leather | MasteryRank:VeteranCrafter |
+| `MelvorBase:TanStripedHyenaHide` | Tan Striped Hyena Hide | 70 Gold Pieces, Cowhide, Striped Hyena Hide | ∞ | Striped Hyena Leather | MasteryRank:VeteranCrafter |
 
 ## Location Distractions (`ThievingDistractions`)
 

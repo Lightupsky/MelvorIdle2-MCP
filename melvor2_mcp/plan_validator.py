@@ -68,17 +68,148 @@ def load_mastery_index() -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+@lru_cache(maxsize=1)
+def load_astrology_index() -> dict:
+    p = DATA_DIR / "astrology_index.json"
+    if not p.is_file():
+        return {"constellations": {}, "nodes": {}}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def load_agility_index() -> dict:
+    p = DATA_DIR / "agility_index.json"
+    if not p.is_file():
+        return {"techniques": [], "courses": {}}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def compute_auto_eat_info(save_obj: Any) -> dict:
+    """Estimate player Max HP and built-in Auto-Eat threshold from save data."""
+    hp_lvl = 10
+    if hasattr(save_obj, "skills"):
+        for s in save_obj.skills():
+            if s.get("id") == "MelvorBase:Hitpoints":
+                hp_lvl = int(s.get("level") or 10)
+                break
+    base_max_hp = hp_lvl * 10
+    shop = save_obj.shop_purchases() if hasattr(save_obj, "shop_purchases") else {}
+    ae_thresh = 0.25
+    ae_tier = 1
+    if shop.get("MelvorBase:AutoEat2", 0) > 0:
+        ae_thresh += 0.05
+        ae_tier = 2
+    if shop.get("MelvorBase:AutoEat3", 0) > 0:
+        ae_thresh += 0.05
+        ae_tier = 3
+    ae_hp = int(round(ae_thresh * base_max_hp))
+    return {
+        "hitpoints_level": hp_lvl,
+        "base_max_hp": base_max_hp,
+        "auto_eat_tier": ae_tier,
+        "auto_eat_threshold": round(ae_thresh, 2),
+        "auto_eat_hp": ae_hp,
+    }
+
+
+def compute_offline_astrology(save_obj: Any, constellation_filter: str | None = None) -> dict:
+    """Combine decoded save Astrology progress with astrology_index.json."""
+    idx = load_astrology_index()
+    saved_astro = save_obj.astrology() if hasattr(save_obj, "astrology") else {}
+    needle = constellation_filter.strip().lower().split(":")[-1] if constellation_filter else None
+
+    out_cons: list[dict] = []
+    total_minor_unlocked = 0
+    total_major_unlocked = 0
+    total_free_minor = 0
+    total_free_major = 0
+
+    for cid, meta in idx.get("constellations", {}).items():
+        if needle and needle not in cid.lower() and needle not in meta["name"].lower():
+            continue
+        st = saved_astro.get(cid) or {}
+        knowledge = float(st.get("knowledge") or 0.0)
+        unlocked_minors = list(st.get("unlocked_minor_nodes") or [])
+        unlocked_majors = list(st.get("unlocked_major_nodes") or [])
+        unlocked_minor_set = set(unlocked_minors)
+        unlocked_major_set = set(unlocked_majors)
+
+        curve = meta.get("minor_node_unlock_knowledge") or []
+        avail_minor = sum(1 for k in curve if knowledge >= k)
+        per_major = int(meta.get("minor_nodes_per_major_node") or 4)
+        avail_major = len(unlocked_minors) // per_major if per_major > 0 else 0
+
+        free_minor = max(0, avail_minor - len(unlocked_minors))
+        free_major = max(0, avail_major - len(unlocked_majors))
+        next_cost = curve[avail_minor] if avail_minor < len(curve) else None
+        to_next = round(max(0.0, next_cost - knowledge), 1) if next_cost is not None else None
+
+        total_minor_unlocked += len(unlocked_minors)
+        total_major_unlocked += len(unlocked_majors)
+        total_free_minor += free_minor
+        total_free_major += free_major
+
+        rec: dict[str, Any] = {
+            "id": cid,
+            "name": meta["name"],
+            "level": meta["level"],
+            "secondary_requirements": meta.get("secondary_requirements", ""),
+            "knowledge": round(knowledge, 1),
+            "unlocked_minor_count": len(unlocked_minors),
+            "available_minor_slots": avail_minor,
+            "free_minor_slots": free_minor,
+            "next_minor_knowledge_cost": next_cost,
+            "knowledge_to_next_minor": to_next,
+            "unlocked_major_count": len(unlocked_majors),
+            "available_major_slots": avail_major,
+            "free_major_slots": free_major,
+            "minor_nodes_per_major_node": per_major,
+            "unlocked_minor_nodes": unlocked_minors,
+            "unlocked_major_nodes": unlocked_majors,
+        }
+        if needle:
+            # Detailed per-node view when filtering a specific constellation
+            rec["minor_node_unlock_knowledge"] = curve
+            rec["per_minor_node_bonuses"] = meta.get("per_minor_node_bonuses", "")
+            rec["minor_nodes"] = [
+                {**n, "unlocked": n["id"] in unlocked_minor_set}
+                for n in meta.get("minor_nodes") or []
+            ]
+            rec["major_nodes"] = [
+                {**n, "unlocked": n["id"] in unlocked_major_set}
+                for n in meta.get("major_nodes") or []
+            ]
+        out_cons.append(rec)
+
+    return {
+        "source": "offline_save",
+        "summary": {
+            "constellations": len(out_cons),
+            "total_minor_unlocked": total_minor_unlocked,
+            "total_major_unlocked": total_major_unlocked,
+            "total_free_minor_slots": total_free_minor,
+            "total_free_major_slots": total_free_major,
+        },
+        "constellations": out_cons,
+    }
+
+
 def compute_offline_mastery(save_obj: Any, skill_filter: str | None = None) -> dict:
     """Combine decoded save MasteryGuild tasks with mastery_index.json.
 
-    Note: Condition-only tasks (e.g. Level/ItemStatistic) are evaluated dynamically
-    by the live game engine and not stored in ActiveGoal; goal-based & trigger-based
-    tasks are persisted directly in the save file and counted here.
+    Evaluates Goal, Trigger, LinkedTask progress, and offline-decodable
+    ConditionGoals (Level, PetUnlocked, ItemStatistic, ValueStatistic,
+    Astrology node counts, Agility techniques/courses, Slayer/Ranching stats).
     """
     idx = load_mastery_index()
     saved_mg = save_obj.mastery_guild() if hasattr(save_obj, "mastery_guild") else {}
     skill_levels = {s["id"]: s["level"] for s in (save_obj.skills() if hasattr(save_obj, "skills") else [])}
     unlocked_pets = {pid for pid, pv in (save_obj.pets() if hasattr(save_obj, "pets") else {}).items() if pv.get("unlocked")}
+    saved_astro = save_obj.astrology() if hasattr(save_obj, "astrology") else {}
+    agil_techs = save_obj.agility_techniques() if hasattr(save_obj, "agility_techniques") else {}
+
+    total_astro_minor = sum(len(c.get("unlocked_minor_nodes") or []) for c in saved_astro.values())
+    total_astro_major = sum(len(c.get("unlocked_major_nodes") or []) for c in saved_astro.values())
 
     needle = skill_filter.strip().lower().split(":")[-1] if skill_filter else None
     skills_out: dict[str, dict] = {}
@@ -89,6 +220,67 @@ def compute_offline_mastery(save_obj: Any, skill_filter: str | None = None) -> d
             continue
         saved_tasks = (saved_mg.get(eid) or {}).get("tasks", {})
         cur_level = skill_levels.get(eid, 1)
+        ent_stats = save_obj.statistics(eid) if hasattr(save_obj, "statistics") else {}
+        stat_vals = ent_stats.get("values") or {}
+        stat_maps = ent_stats.get("maps") or {}
+        tasks_by_id = {t["id"]: t for t in meta.get("tasks", [])}
+
+        def _linked_progress(task_obj: dict) -> float:
+            best = 0.0
+            cur = task_obj
+            seen: set[str] = set()
+            while cur and cur["id"] not in seen:
+                seen.add(cur["id"])
+                st_cur = saved_tasks.get(cur["id"]) or {}
+                best = max(best, float(st_cur.get("progress") or 0.0))
+                lt = cur.get("linked_task")
+                cur = tasks_by_id.get(lt) if lt else None
+            return best
+
+        def _eval_condition(cmeta: dict | None) -> bool:
+            if not cmeta:
+                return False
+            ct = cmeta.get("type")
+            if ct == "Level":
+                return cur_level >= int(cmeta.get("Level") or 0)
+            if ct == "PetUnlocked":
+                return cmeta.get("Pet") in unlocked_pets
+            if ct == "AstrologyMinorNodeUnlockCount":
+                cid = cmeta.get("Constellation")
+                cnt = len((saved_astro.get(cid) or {}).get("unlocked_minor_nodes") or [])
+                return cnt >= int(cmeta.get("Count") or 0)
+            if ct == "AstrologyMajorNodeUnlockCount":
+                cid = cmeta.get("Constellation")
+                cnt = len((saved_astro.get(cid) or {}).get("unlocked_major_nodes") or [])
+                return cnt >= int(cmeta.get("Count") or 0)
+            if ct == "AgilityTechniqueLevel":
+                tid = cmeta.get("Technique")
+                return int((agil_techs.get(tid) or {}).get("level") or 1) >= int(cmeta.get("Level") or 0)
+            if ct == "AgilityNumTechniquesLevel":
+                req_lv = int(cmeta.get("Level") or 0)
+                req_n = int(cmeta.get("NumTechniques") or 0)
+                have = sum(1 for tv in agil_techs.values() if int(tv.get("level") or 1) >= req_lv)
+                return have >= req_n
+            if ct == "ValueStatistic":
+                sname_stat = cmeta.get("Statistic")
+                if sname_stat == "MelvorBase:AstrologyTotalMinorNodesUnlocked":
+                    return total_astro_minor >= float(cmeta.get("Value") or 0)
+                if sname_stat == "MelvorBase:AstrologyTotalMajorNodesUnlocked":
+                    return total_astro_major >= float(cmeta.get("Value") or 0)
+                return float(stat_vals.get(sname_stat) or 0.0) >= float(cmeta.get("Value") or 0)
+            if ct in ("ItemStatistic", "AgilityCourseStatistic", "AstrologyEventStatistic", "SlayerMasterStatistic", "RanchingAnimalStatistic", "HuntingAnimalSpecies"):
+                sname_stat = cmeta.get("Statistic")
+                key = (
+                    cmeta.get("Item")
+                    or cmeta.get("Course")
+                    or cmeta.get("Event")
+                    or cmeta.get("Master")
+                    or cmeta.get("Animal")
+                    or cmeta.get("Species")
+                )
+                if sname_stat and key:
+                    return float((stat_maps.get(sname_stat) or {}).get(key) or 0.0) >= float(cmeta.get("Value") or 0)
+            return False
 
         completed_pts = 0
         completed_count = 0
@@ -99,29 +291,22 @@ def compute_offline_mastery(save_obj: Any, skill_filter: str | None = None) -> d
             is_done = False
             prog = float(st.get("progress") or 0.0)
             if t.get("has_goal"):
-                is_done = bool(st.get("goal_complete"))
+                max_p = float(t.get("max_progress") or 0)
+                lprog = _linked_progress(t)
+                prog = max(prog, lprog)
+                is_done = bool(st.get("goal_complete")) or (max_p > 0 and prog >= max_p)
             elif t.get("has_trigger"):
                 is_done = bool(st.get("trigger_met"))
             elif t.get("has_condition"):
-                # Evaluate simple Level / PetUnlocked conditions offline
-                desc = t.get("description", "")
-                if t.get("goal_type") == "Cond:Level":
-                    import re as _re
-                    m = _re.search(r"Lv\.(\d+)", desc)
-                    if m and cur_level >= int(m.group(1)):
-                        is_done = True
-                elif t.get("goal_type") == "Cond:PetUnlocked":
-                    for pid in unlocked_pets:
-                        if pid.split(":")[-1] in desc:
-                            is_done = True
-                            break
+                is_done = _eval_condition(t.get("condition_meta"))
 
             if is_done:
                 completed_pts += int(t.get("points") or 0)
                 completed_count += 1
 
+            clean_t = {k: v for k, v in t.items() if k not in ("condition_meta", "goal_id", "linked_task")}
             task_states.append({
-                **t,
+                **clean_t,
                 "progress": prog,
                 "completed": is_done,
             })
@@ -259,11 +444,52 @@ def search_knowledge_data(query: str, kind: str | None = None, limit: int = 25) 
             if hits:
                 results["enemies"] = hits
 
+    if kind in (None, "astrology", "astrology_node"):
+        astro = load_astrology_index()
+        hits = []
+        for nid, node in astro.get("nodes", {}).items():
+            hay = " ".join([
+                nid, node.get("name") or "", node.get("constellation_name") or "",
+                node.get("bonuses") or "", node.get("description") or "", node.get("node_type") or "",
+            ]).lower()
+            if q in hay:
+                hits.append(node)
+                if len(hits) >= limit:
+                    break
+        if hits:
+            results["astrology_nodes"] = hits
+
+    if kind in (None, "agility"):
+        agil = load_agility_index()
+        hits = []
+        for cid, c in agil.get("courses", {}).items():
+            hay = " ".join([cid, c.get("name") or "", c.get("location") or ""]).lower()
+            if q in hay:
+                hits.append({
+                    "id": cid,
+                    "name": c.get("name"),
+                    "level": c.get("level"),
+                    "max_damage": c.get("max_damage"),
+                    "paths": [
+                        {"id": pp["id"], "name": pp["name"], "max_damage": pp["max_damage"], "traps": pp["trap_count"]}
+                        for pp in (c.get("paths") or [])
+                    ],
+                })
+                if len(hits) >= limit:
+                    break
+        if hits:
+            results["agility_courses"] = hits
+
     return {"query": query, "results": results}
 
 
-def validate_plan_dict(plan: dict[str, Any]) -> dict[str, Any]:
-    """Statically validate an Action Plan against MelvorBase.json schemas."""
+def validate_plan_dict(
+    plan: dict[str, Any],
+    player_max_hp: int | None = None,
+    auto_eat_threshold: float = 0.25,
+) -> dict[str, Any]:
+    """Statically validate an Action Plan against MelvorBase.json schemas,
+    including Agility / Thieving / Combat death risk checks."""
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -283,6 +509,9 @@ def validate_plan_dict(plan: dict[str, Any]) -> dict[str, Any]:
     enemies_set = ids.get("Enemy", set())
     areas_set = ids.get("CombatArea", set())
     dungeons_set = ids.get("Dungeon", set())
+    agility_courses = load_agility_index().get("courses", {})
+    astro_idx = load_astrology_index()
+    ae_hp = int(round(auto_eat_threshold * player_max_hp)) if player_max_hp else None
 
     for idx, step in enumerate(steps):
         prefix = f"step[{idx}]"
@@ -302,6 +531,8 @@ def validate_plan_dict(plan: dict[str, Any]) -> dict[str, Any]:
             errors.append(f"{prefix}: 'params' must be an object")
             continue
 
+        safety = step.get("safety") if isinstance(step.get("safety"), dict) else None
+
         # Op-specific validation
         if op == "start_action":
             ent = _norm_id(params.get("entity"))
@@ -312,8 +543,56 @@ def validate_plan_dict(plan: dict[str, Any]) -> dict[str, Any]:
             rec = _norm_id(params.get("recipe"))
             if rec and recipes_set and rec not in recipes_set:
                 warnings.append(f"{prefix}: recipe {rec!r} not found in standard recipe registries (double-check ID)")
-            if ent == "MelvorBase:Thieving" and not step.get("safety"):
-                warnings.append(f"{prefix}: Thieving step has no safety.min_food_qty guard")
+            if ent == "MelvorBase:Thieving" and not safety:
+                warnings.append(f"{prefix}: Thieving step has no safety guard (set min_food_qty / proactive_eat)")
+            if ent == "MelvorBase:Agility":
+                course_meta = agility_courses.get(rec) if rec else None
+                path_param = _norm_id(params.get("path")) if params.get("path") else ""
+                max_dmg = 0
+                if course_meta:
+                    max_dmg = int(course_meta.get("max_damage") or 0)
+                    if path_param:
+                        for pp in course_meta.get("paths") or []:
+                            if pp["id"].lower() == path_param.lower():
+                                max_dmg = int(pp.get("max_damage") or 0)
+                                break
+                if max_dmg > 0:
+                    if not safety:
+                        warnings.append(
+                            f"{prefix}: Agility course {rec} has Max Hit = {max_dmg} HP! "
+                            f"Add safety.min_food_qty (and safety.proactive_eat=true if Max Hit >= Auto-Eat threshold)."
+                        )
+                    if player_max_hp is not None:
+                        allow_lethal = bool(safety.get("allow_lethal")) if safety else False
+                        proactive = bool(safety.get("proactive_eat")) if safety else False
+                        custom_eat_hp = (safety.get("eat_below_hp") or 0) if safety else 0
+                        custom_eat_pct = (safety.get("eat_below_hp_percent") or 0) if safety else 0
+                        eff_eat_hp = max(
+                            int(custom_eat_hp),
+                            int(round(float(custom_eat_pct) * player_max_hp)) if custom_eat_pct else 0,
+                        )
+                        if max_dmg >= player_max_hp and not allow_lethal:
+                            errors.append(
+                                f"{prefix}: LETHAL Agility course {rec} (Max Hit {max_dmg} >= Max HP {player_max_hp})! "
+                                f"One failed obstacle can kill you from 100% HP and destroy a toolbelt item."
+                            )
+                        elif ae_hp is not None and max_dmg >= ae_hp:
+                            if not proactive and eff_eat_hp <= max_dmg:
+                                warnings.append(
+                                    f"{prefix}: UNSAFE Agility course {rec} — Max Hit ({max_dmg}) >= built-in Auto-Eat threshold ({ae_hp} HP = {int(round(auto_eat_threshold*100))}% of {player_max_hp} Max HP)! "
+                                    f"Built-in Auto-Eat CANNOT guarantee survival. Either choose a safer course (Max Hit < {ae_hp}) OR enable safety.proactive_eat=true with min_food_qty."
+                                )
+
+        elif op == "astrology_unlock_node":
+            con = _norm_id(params.get("constellation"))
+            node = _norm_id(params.get("node"))
+            if not con or not node:
+                errors.append(f"{prefix}: astrology_unlock_node requires params.constellation and params.node")
+            else:
+                if astro_idx.get("constellations") and con not in astro_idx["constellations"]:
+                    errors.append(f"{prefix}: unknown AstrologyConstellation {con!r}")
+                if astro_idx.get("nodes") and node not in astro_idx["nodes"]:
+                    errors.append(f"{prefix}: unknown AstrologyNode {node!r}")
 
         elif op == "combat_fight":
             area = _norm_id(params.get("area"))
@@ -325,7 +604,7 @@ def validate_plan_dict(plan: dict[str, Any]) -> dict[str, Any]:
                     errors.append(f"{prefix}: unknown CombatArea {area!r}")
                 if enemies_set and enemy not in enemies_set:
                     errors.append(f"{prefix}: unknown Enemy {enemy!r}")
-            if not step.get("safety"):
+            if not safety:
                 warnings.append(f"{prefix}: combat_fight has no safety.min_food_qty guard")
 
         elif op == "combat_dungeon":
@@ -334,7 +613,7 @@ def validate_plan_dict(plan: dict[str, Any]) -> dict[str, Any]:
                 errors.append(f"{prefix}: combat_dungeon requires params.dungeon")
             elif dungeons_set and dung not in dungeons_set:
                 errors.append(f"{prefix}: unknown Dungeon {dung!r}")
-            if not step.get("safety"):
+            if not safety:
                 warnings.append(f"{prefix}: combat_dungeon has no safety.min_food_qty guard")
 
         elif op == "shop_buy":
@@ -357,6 +636,13 @@ def validate_plan_dict(plan: dict[str, Any]) -> dict[str, Any]:
                 errors.append(f"{prefix}: {op} requires params.quest")
             elif quests_set and qid not in quests_set:
                 errors.append(f"{prefix}: unknown Quest {qid!r}")
+
+        elif op == "farming_plant_all":
+            rec = _norm_id(params.get("recipe"))
+            if not rec:
+                errors.append(f"{prefix}: farming_plant_all requires params.recipe (e.g. 'MelvorBase:Onion')")
+            elif recipes_set and rec not in recipes_set:
+                warnings.append(f"{prefix}: farming_plant_all recipe {rec!r} not found in standard recipe registries")
 
         # Validate `until` on continuous steps
         until = step.get("until")

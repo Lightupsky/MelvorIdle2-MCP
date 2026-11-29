@@ -295,6 +295,28 @@ class ParsedSave:
         d = ent.components["Techniques"].decoded
         return dict(d.get("techniques", {})) if d else {}
 
+    def astrology(self) -> dict[str, dict]:
+        """Per-constellation knowledge and unlocked minor/major node IDs."""
+        ent = self.entities.get("MelvorBase:Astrology")
+        if not ent or "Action" not in ent.components:
+            return {}
+        d = ent.components["Action"].decoded
+        return dict(d.get("constellations", {})) if d else {}
+
+    def player_combat_state(self) -> dict:
+        ent = self.entities.get("MelvorBase:Combat")
+        if not ent or "Player" not in ent.components:
+            return {}
+        d = ent.components["Player"].decoded
+        return dict(d) if d else {}
+
+    def statistics(self, entity_id: str) -> dict:
+        ent = self.entities.get(entity_id)
+        if not ent or "Statistics" not in ent.components:
+            return {}
+        d = ent.components["Statistics"].decoded
+        return dict(d) if d else {}
+
 
 # ---------------------------------------------------------------------------
 # Component decoders
@@ -311,29 +333,29 @@ def _decode_wallet(r: Reader, _version: int = 0) -> dict:
     return {"stacks": stacks}
 
 
-def _decode_inventory(r: Reader, _version: int = 0) -> dict:
+def _decode_inventory(r: Reader, version: int = 0) -> dict:
     default_new_item_tab = r.int32()
     tab_count = r.int32()
     items: list[dict] = []
     for _ in range(tab_count):
-        _decode_tab_inventory(r, items)
-    locked = [r.string() for _ in range(r.int32())]
-    default_tabs_count = r.int32()
+        _decode_tab_inventory(r, items, version)
+    locked = [r.string() for _ in range(r.int32())] if not r.eof() else []
     default_tabs: dict[str, int] = {}
-    for _ in range(default_tabs_count):
-        tab_idx = r.int32()
-        item_id = r.string()
-        default_tabs[item_id] = tab_idx
-    sort_count = r.int32()
-    for _ in range(sort_count):
-        r.int32()
-        r.string()
-    placeholder_count = r.int32()
-    placeholders = [r.string() for _ in range(placeholder_count)]
-    _is_config_locked = r.boolean()
-    _auto_sort = r.boolean()
-    _auto_placeholder = r.boolean()
-    _sort_type = r.int32()
+    if not r.eof():
+        default_tabs_count = r.int32()
+        for _ in range(default_tabs_count):
+            tab_idx = r.int32()
+            item_id = r.string()
+            default_tabs[item_id] = tab_idx
+    if not r.eof():
+        sort_count = r.int32()
+        for _ in range(sort_count):
+            r.int32()
+            r.string()
+    placeholders: list[str] = []
+    if not r.eof():
+        placeholder_count = r.int32()
+        placeholders = [r.string() for _ in range(placeholder_count)]
     return {
         "default_new_item_tab": default_new_item_tab,
         "tab_count": tab_count,
@@ -344,8 +366,8 @@ def _decode_inventory(r: Reader, _version: int = 0) -> dict:
     }
 
 
-def _decode_tab_inventory(r: Reader, items_out: list[dict]) -> None:
-    """StackableInventory + BankTabInventory label/tags."""
+def _decode_tab_inventory(r: Reader, items_out: list[dict], version: int = 0) -> None:
+    """StackableInventory + BankTabInventory label/tags (+ SaveVersion >= 32 icon)."""
     _max_stacks = r.int32()
     _min_stack_qty = r.int32()
     _max_stack_qty = r.int32()
@@ -371,6 +393,9 @@ def _decode_tab_inventory(r: Reader, items_out: list[dict]) -> None:
         r.boolean()
         r.boolean()
         r.string()
+    # SaveVersion 32 (0.11.7alpha) added optional tab icon string
+    if version >= 32 and not r.eof() and r.boolean():
+        _icon = r.string()
 
 
 def _decode_experience(r: Reader, _version: int = 0) -> dict:
@@ -637,6 +662,69 @@ def _decode_agility_techniques(r: Reader, _version: int = 0) -> dict:
     return {"techniques": techs}
 
 
+def _decode_astrology_action(r: Reader, _version: int = 0) -> dict:
+    """Decode MelvorBase:Astrology -> Action: per-constellation knowledge + unlocked nodes."""
+    # Action started flag (1) + tick timer (13) + 2 display flags (2) = 16 bytes
+    if r.remaining() < 16:
+        return {"constellations": {}}
+    r._take(16)
+    count = r.int32()
+    constellations: dict[str, dict] = {}
+    for _ in range(count):
+        cid = r.string()
+        cr = r.region()
+        knowledge = cr.double() if cr.remaining() >= 8 else 0.0
+        minor_count = cr.int32() if cr.remaining() >= 4 else 0
+        minors = [cr.string() for _ in range(minor_count)]
+        major_count = cr.int32() if cr.remaining() >= 4 else 0
+        majors = [cr.string() for _ in range(major_count)]
+        constellations[cid] = {
+            "knowledge": knowledge,
+            "unlocked_minor_nodes": minors,
+            "unlocked_major_nodes": majors,
+        }
+    return {"constellations": constellations}
+
+
+def _decode_combat_player(r: Reader, _version: int = 0) -> dict:
+    """Decode MelvorBase:Combat -> Player: current HP (and stances if available)."""
+    out: dict[str, Any] = {}
+    hp_reg = r.region()
+    if hp_reg.remaining() >= 4:
+        out["current_hp"] = hp_reg.int32()
+    return out
+
+
+def _decode_statistics(r: Reader, _version: int = 0) -> dict:
+    """Decode Statistics component (value, item, currency, and subject maps)."""
+    values: dict[str, float] = {}
+    maps: dict[str, dict[str, float]] = {}
+    group_idx = 0
+    while not r.eof():
+        try:
+            count = r.int32()
+            if count < 0 or count > 10000:
+                break
+            for _ in range(count):
+                sid = r.string()
+                sr = r.region()
+                if group_idx == 0 and sr.remaining() == 8:
+                    values[sid] = sr.double()
+                elif sr.remaining() >= 4:
+                    n = sr.int32()
+                    if 0 <= n <= 100000:
+                        sub: dict[str, float] = {}
+                        for _ in range(n):
+                            v = sr.double()
+                            k = sr.string()
+                            sub[k] = v
+                        maps[sid] = sub
+            group_idx += 1
+        except SaveParseError:
+            break
+    return {"values": values, "maps": maps}
+
+
 COMPONENT_DECODERS = {
     "Wallet": _decode_wallet,
     "Inventory": _decode_inventory,
@@ -654,6 +742,12 @@ COMPONENT_DECODERS = {
     "Pets": _decode_pets,
     "Bonfire": _decode_bonfire,
     "Techniques": _decode_agility_techniques,
+    "Statistics": _decode_statistics,
+}
+
+ENTITY_COMPONENT_DECODERS = {
+    ("MelvorBase:Astrology", "Action"): _decode_astrology_action,
+    ("MelvorBase:Combat", "Player"): _decode_combat_player,
 }
 
 
@@ -724,7 +818,7 @@ def parse_raw(data: bytes) -> ParsedSave:
             cid = region.string()
             cregion = region.region()
             raw = cregion.data[:]
-            decoder = COMPONENT_DECODERS.get(cid)
+            decoder = ENTITY_COMPONENT_DECODERS.get((eid, cid)) or COMPONENT_DECODERS.get(cid)
             decoded = None
             if decoder:
                 try:

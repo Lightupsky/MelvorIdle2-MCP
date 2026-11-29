@@ -45,6 +45,16 @@ namespace Melvor2Bridge
         private static DateTime _lastDiskCheckUtc = DateTime.MinValue;
         private static DateTime _lastSeenPlanFileMtimeUtc = DateTime.MinValue;
 
+        // Runtime proactive auto-eat & HP safety guard (for Agility / Thieving / Combat)
+        private static bool _proactiveEatEnabled;
+        private static int _proactiveTargetHp;
+        private static int _proactiveAbortHp;
+        private static int _proactiveMinFoodQty;
+        private static bool _proactiveStopOnLowFood = true;
+        private static int _proactiveEatCount;
+        private static int _activeCourseMaxHit;
+        private static int _inHealthHandler;
+
         internal static string PlanFilePath => Path.Combine(Bridge.DataFolder, "melvor2_plan.json");
 
         public static void StartBackgroundLoop()
@@ -124,10 +134,79 @@ namespace Melvor2Bridge
                     dungEv.AddEventHandler(areasComp, del);
                     Bridge.Log("PlanScheduler subscribed to CombatAreas.DungeonCompleted");
                 }
+
+                // 4. Combat.Player.GlobalHealth.SelfCurrentChanged (instant proactive auto-eat for Agility/Thieving/Combat!)
+                var playerComp = Bridge.FindComponent(game, "MelvorBase:Combat", "Player");
+                var gHealth = Bridge.Prop(playerComp, "GlobalHealth");
+                var hpEv = gHealth?.GetType().GetEvent("SelfCurrentChanged");
+                if (hpEv != null)
+                {
+                    var mi = typeof(PlanScheduler).GetMethod(nameof(OnPlayerHealthChanged), BindingFlags.Static | BindingFlags.NonPublic);
+                    var del = Delegate.CreateDelegate(hpEv.EventHandlerType, mi);
+                    hpEv.AddEventHandler(gHealth, del);
+                    Bridge.Log("PlanScheduler subscribed to GlobalHealth.SelfCurrentChanged (proactive auto-eat ready)");
+                }
             }
             catch (Exception e)
             {
                 Bridge.Log("PlanScheduler HookGameEvents warning: " + e.GetType().Name + ": " + e.Message);
+            }
+        }
+
+        private static void OnPlayerHealthChanged(object sender, EventArgs e)
+        {
+            // Fast exit & re-entrancy guard (ManualEat itself fires SelfCurrentChanged with NewValue > OldValue)
+            if (Interlocked.CompareExchange(ref _inHealthHandler, 1, 0) != 0) return;
+            try
+            {
+                bool enabled;
+                int targetHp, abortHp, minFoodQty;
+                bool stopOnLow;
+                lock (LockObj)
+                {
+                    if (_state.Status != "running" || !_stepDispatched || !_proactiveEatEnabled) return;
+                    enabled = _proactiveEatEnabled;
+                    targetHp = _proactiveTargetHp;
+                    abortHp = _proactiveAbortHp;
+                    minFoodQty = _proactiveMinFoodQty;
+                    stopOnLow = _proactiveStopOnLowFood;
+                }
+                if (!enabled) return;
+
+                int oldVal = Convert.ToInt32(Bridge.Prop(e, "OldValue") ?? 0);
+                int newVal = Convert.ToInt32(Bridge.Prop(e, "NewValue") ?? 0);
+                // Only react to damage (HP drop) while still alive
+                if (newVal >= oldVal || newVal <= 0) return;
+                if (newVal >= targetHp && (abortHp <= 0 || newVal >= abortHp)) return;
+
+                var game = Bridge.GetGame();
+                if (game == null) return;
+
+                // We are already on the main game thread inside Health.Damage -> SelfCurrentChanged!
+                if (!ExecuteProactiveEatOnMain(game, targetHp, abortHp, minFoodQty, stopOnLow, out string failReason))
+                {
+                    Bridge.Log($"PROACTIVE SAFETY STOP (event): {failReason}");
+                    lock (LockObj)
+                    {
+                        if (_state.Status == "running")
+                        {
+                            RecordHistoryLocked("safety_stopped", failReason);
+                            _state.Status = "paused";
+                            _state.StatusReason = "safety:" + failReason;
+                            _stepDispatched = false;
+                            _proactiveEatEnabled = false;
+                            PersistStateLocked();
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Bridge.Log("OnPlayerHealthChanged warning: " + ex.Message);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _inHealthHandler, 0);
             }
         }
 
@@ -430,6 +509,43 @@ namespace Melvor2Bridge
                 : JsonDocument.Parse("{}");
             paramEl = doc.RootElement;
 
+            // Pre-flight Agility / Combat / Thieving HP & Proactive Auto-Eat safety check
+            var preFlight = RunPreFlightSafety(game, step, paramEl, out bool proactiveOn, out int targetHp, out int abortHp, out int courseMaxHit);
+            if (!preFlight.ok)
+            {
+                Bridge.Log($"Step [{_state.CurrentIndex}] blocked by pre-flight safety: {preFlight.error}");
+                lock (LockObj)
+                {
+                    string onErr = (step.OnError ?? "abort").ToLowerInvariant();
+                    RecordHistoryLocked("safety_blocked", preFlight.error);
+                    if (onErr == "skip")
+                    {
+                        _state.CurrentIndex++;
+                        ResetStepRuntime();
+                    }
+                    else
+                    {
+                        _state.Status = "paused";
+                        _state.StatusReason = "safety:" + preFlight.error;
+                        ResetStepRuntime();
+                    }
+                    PersistStateLocked();
+                }
+                return;
+            }
+
+            // Arm proactive auto-eat BEFORE launching the action so even the very first hit is protected
+            lock (LockObj)
+            {
+                _proactiveEatEnabled = proactiveOn;
+                _proactiveTargetHp = targetHp;
+                _proactiveAbortHp = abortHp;
+                _proactiveMinFoodQty = step.Safety?.MinFoodQty ?? 0;
+                _proactiveStopOnLowFood = step.Safety?.StopOnLowFood ?? true;
+                _proactiveEatCount = 0;
+                _activeCourseMaxHit = courseMaxHit;
+            }
+
             var res = GameOperations.ExecuteOp(step.Op, paramEl);
             bool ok = res.TryGetValue("ok", out var okObj) && okObj is bool b && b;
             string err = res.TryGetValue("error", out var errObj) ? errObj?.ToString() : null;
@@ -448,6 +564,7 @@ namespace Melvor2Bridge
 
                 if (!ok)
                 {
+                    _proactiveEatEnabled = false;
                     string onErr = (step.OnError ?? "abort").ToLowerInvariant();
                     RecordHistoryLocked("failed", err ?? "operation returned ok=false");
                     if (onErr == "skip")
@@ -510,17 +627,10 @@ namespace Melvor2Bridge
 
         private static void EvaluateRunningStep(object game, PlanDefinition plan, PlanStep step)
         {
-            // 1. Check safety guards (e.g. low food during combat/thieving)
+            // 1. Check safety guards (low food + proactive auto-eat belt-and-suspenders tick check)
             if (step.Safety != null && step.Safety.MinFoodQty.HasValue && step.Safety.MinFoodQty.Value > 0)
             {
-                var foodComp = Bridge.FindComponent(game, "MelvorBase:Combat", "Food");
-                var selFood = Bridge.Prop(foodComp, "SelectedFood");
-                int foodQty = 0;
-                if (selFood != null)
-                {
-                    var fid = Bridge.Prop(Bridge.Prop(selFood, "Item"), "Id")?.ToString();
-                    if (fid != null) foodQty = Bridge.GetBankItemQuantity(game, fid);
-                }
+                int foodQty = GetSelectedFoodQuantity(game);
                 if (foodQty < step.Safety.MinFoodQty.Value)
                 {
                     Bridge.Log($"SAFETY STOP: food qty {foodQty} < min {step.Safety.MinFoodQty.Value}");
@@ -535,6 +645,42 @@ namespace Melvor2Bridge
                         _state.Status = "paused";
                         _state.StatusReason = $"safety:low_food ({foodQty})";
                         _stepDispatched = false;
+                        _proactiveEatEnabled = false;
+                        PersistStateLocked();
+                    }
+                    return;
+                }
+            }
+
+            if (_proactiveEatEnabled)
+            {
+                int targetHp, abortHp, minFoodQty;
+                bool stopOnLow;
+                lock (LockObj)
+                {
+                    targetHp = _proactiveTargetHp;
+                    abortHp = _proactiveAbortHp;
+                    minFoodQty = _proactiveMinFoodQty;
+                    stopOnLow = _proactiveStopOnLowFood;
+                }
+                string failReason = null;
+                bool ok = (bool)Bridge.RunOnMain(() =>
+                {
+                    var pHealth = GetPlayerHealth(game);
+                    int curHp = Convert.ToInt32(Bridge.Prop(pHealth, "Current") ?? 0);
+                    if (curHp <= 0 || curHp >= targetHp) return true;
+                    return ExecuteProactiveEatOnMain(game, targetHp, abortHp, minFoodQty, stopOnLow, out failReason);
+                });
+                if (!ok)
+                {
+                    Bridge.Log($"PROACTIVE SAFETY STOP (tick): {failReason}");
+                    lock (LockObj)
+                    {
+                        RecordHistoryLocked("safety_stopped", failReason ?? "proactive_eat_failed");
+                        _state.Status = "paused";
+                        _state.StatusReason = "safety:" + (failReason ?? "proactive_eat_failed");
+                        _stepDispatched = false;
+                        _proactiveEatEnabled = false;
                         PersistStateLocked();
                     }
                     return;
@@ -759,6 +905,254 @@ namespace Melvor2Bridge
         }
 
         // ------------------------------------------------------------------
+        // Proactive Auto-Eat & Agility / Combat / Thieving HP Safety Helpers
+        // ------------------------------------------------------------------
+
+        private static object GetPlayerHealth(object game)
+        {
+            var player = Bridge.FindComponent(game, "MelvorBase:Combat", "Player");
+            return Bridge.Prop(player, "GlobalHealth");
+        }
+
+        private static int GetSelectedFoodQuantity(object game)
+        {
+            var foodComp = Bridge.FindComponent(game, "MelvorBase:Combat", "Food");
+            var selFood = Bridge.Prop(foodComp, "SelectedFood");
+            if (selFood == null) return 0;
+            var fid = Bridge.Prop(Bridge.Prop(selFood, "Item"), "Id")?.ToString();
+            return fid != null ? Bridge.GetBankItemQuantity(game, fid) : 0;
+        }
+
+        private static int GetAgilityCourseMaxHit(object game, string courseId, string pathId)
+        {
+            var agility = Bridge.FindComponent(game, "MelvorBase:Agility", "Action");
+            if (agility == null || string.IsNullOrWhiteSpace(courseId)) return 0;
+            var courseObj = GameOperations.FindOption(agility, Bridge.NormalizeId(courseId));
+            if (courseObj == null) return 0;
+
+            object targetPath = null;
+            if (!string.IsNullOrWhiteSpace(pathId))
+            {
+                var normPath = Bridge.NormalizeId(pathId);
+                foreach (var p in Bridge.EnumerateDictionaryValues(Bridge.Prop(courseObj, "ActivePaths")))
+                {
+                    var pid = Bridge.Prop(Bridge.Prop(p, "Path"), "Id")?.ToString();
+                    if (string.Equals(pid, normPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetPath = p;
+                        break;
+                    }
+                }
+            }
+            if (targetPath == null)
+            {
+                targetPath = Bridge.Prop(courseObj, "SelectedPath");
+            }
+
+            var pathsToCheck = new List<object>();
+            if (targetPath != null) pathsToCheck.Add(targetPath);
+            else
+            {
+                foreach (var p in Bridge.EnumerateDictionaryValues(Bridge.Prop(courseObj, "ActivePaths")))
+                    pathsToCheck.Add(p);
+            }
+
+            int maxDmg = 0;
+            foreach (var p in pathsToCheck)
+            {
+                var obsList = (Bridge.Field(p, "_obstacles") ?? Bridge.Prop(p, "Obstacles")) as IEnumerable;
+                if (obsList == null)
+                    obsList = Bridge.EnumerateDictionaryValues(Bridge.Field(p, "_obstacleLookup"));
+                foreach (var obs in obsList)
+                {
+                    // Shortcutted obstacles cannot fail and deal 0 damage
+                    if (Bridge.Prop(obs, "ShortcutCreated") is bool sc && sc) continue;
+                    int dmg = 0;
+                    var stats = Bridge.Prop(obs, "Stats");
+                    var dmgStat = Bridge.Prop(stats, "Damage");
+                    var statVal = Bridge.Prop(dmgStat, "Value");
+                    if (statVal != null) dmg = (int)Math.Ceiling(Convert.ToDouble(statVal));
+                    else
+                    {
+                        var rawDmg = Bridge.Prop(Bridge.Prop(obs, "Obstacle"), "Damage");
+                        if (rawDmg != null) dmg = Convert.ToInt32(rawDmg);
+                    }
+                    if (dmg > maxDmg) maxDmg = dmg;
+                }
+            }
+            return maxDmg;
+        }
+
+        private static (bool ok, string error) RunPreFlightSafety(
+            object game,
+            PlanStep step,
+            JsonElement paramEl,
+            out bool proactiveOn,
+            out int targetHp,
+            out int abortHp,
+            out int courseMaxHit)
+        {
+            proactiveOn = false;
+            targetHp = 0;
+            abortHp = 0;
+            courseMaxHit = 0;
+
+            bool isAgility = step.Op.Equals("start_action", StringComparison.OrdinalIgnoreCase)
+                && paramEl.ValueKind == JsonValueKind.Object
+                && paramEl.TryGetProperty("entity", out var pe)
+                && string.Equals(Bridge.NormalizeId(pe.GetString()), "MelvorBase:Agility", StringComparison.OrdinalIgnoreCase);
+
+            var safety = step.Safety;
+            bool hasProactiveConfig = safety != null && (
+                safety.ProactiveEat
+                || (safety.EatBelowHp.HasValue && safety.EatBelowHp.Value > 0)
+                || (safety.EatBelowHpPercent.HasValue && safety.EatBelowHpPercent.Value > 0));
+
+            if (!isAgility && !hasProactiveConfig) return (true, null);
+
+            var pHealth = GetPlayerHealth(game);
+            int maxHp = Convert.ToInt32(Bridge.Prop(pHealth, "Max") ?? 0);
+            if (maxHp <= 0) return (true, null);
+
+            double aeThreshold = 0.25;
+            var foodComp = Bridge.FindComponent(game, "MelvorBase:Combat", "Food");
+            var foodStats = Bridge.Prop(foodComp, "Stats");
+            if (foodStats != null && Bridge.Prop(Bridge.Prop(foodStats, "AutoEatThreshold"), "Value") is double t)
+                aeThreshold = t;
+            int builtinAeHp = (int)Math.Round(aeThreshold * maxHp);
+
+            if (isAgility)
+            {
+                string courseId = paramEl.TryGetProperty("recipe", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;
+                string pathId = paramEl.TryGetProperty("path", out var pp) && pp.ValueKind == JsonValueKind.String ? pp.GetString() : null;
+                courseMaxHit = GetAgilityCourseMaxHit(game, courseId, pathId);
+
+                bool allowLethal = safety != null && safety.AllowLethal;
+                if (courseMaxHit >= maxHp && !allowLethal)
+                {
+                    return (false, $"lethal_agility_course (max_hit={courseMaxHit} >= max_hp={maxHp})");
+                }
+                if (courseMaxHit >= builtinAeHp && !hasProactiveConfig && !allowLethal)
+                {
+                    return (false, $"unsafe_agility_course (max_hit={courseMaxHit} >= auto_eat_hp={builtinAeHp}); choose safer course or enable safety.proactive_eat=true");
+                }
+            }
+
+            if (hasProactiveConfig)
+            {
+                int buffer = safety.EatBuffer > 0 ? safety.EatBuffer : 15;
+                int desired = 0;
+                if (safety.EatBelowHp.HasValue && safety.EatBelowHp.Value > 0)
+                    desired = Math.Max(desired, safety.EatBelowHp.Value);
+                if (safety.EatBelowHpPercent.HasValue && safety.EatBelowHpPercent.Value > 0)
+                    desired = Math.Max(desired, (int)Math.Ceiling(safety.EatBelowHpPercent.Value * maxHp));
+                if (courseMaxHit > 0)
+                    desired = Math.Max(desired, courseMaxHit + buffer);
+                if (desired <= 0)
+                    desired = (int)Math.Ceiling(0.60 * maxHp); // sensible default if proactive_eat=true with no explicit threshold
+
+                targetHp = Math.Min(maxHp, desired);
+                abortHp = safety.AbortBelowHp ?? (courseMaxHit > 0 ? Math.Min(maxHp - 1, courseMaxHit + 1) : 0);
+                proactiveOn = true;
+
+                int capTarget = targetHp;
+                int capAbort = abortHp;
+                int minFood = safety.MinFoodQty ?? 1;
+                string failReason = null;
+                bool healed = (bool)Bridge.RunOnMain(() =>
+                    ExecuteProactiveEatOnMain(game, capTarget, capAbort, minFood, stopOnFail: false, out failReason));
+                if (!healed)
+                {
+                    return (false, failReason ?? $"pre_heal_failed (target_hp={targetHp})");
+                }
+                Bridge.Log($"Proactive Auto-Eat armed: target_hp={targetHp}/{maxHp}, abort_hp={abortHp}, course_max_hit={courseMaxHit}, min_food={minFood}");
+            }
+
+            return (true, null);
+        }
+
+        /// <summary>
+        /// Must be called on the main game thread (either directly inside
+        /// GlobalHealth.SelfCurrentChanged or via Bridge.RunOnMain).
+        /// </summary>
+        private static bool ExecuteProactiveEatOnMain(
+            object game,
+            int targetHp,
+            int abortHp,
+            int minFoodQty,
+            bool stopOnFail,
+            out string failReason)
+        {
+            failReason = null;
+            var pHealth = GetPlayerHealth(game);
+            var foodComp = Bridge.FindComponent(game, "MelvorBase:Combat", "Food");
+            if (pHealth == null || foodComp == null) return true;
+
+            int curHp = Convert.ToInt32(Bridge.Prop(pHealth, "Current") ?? 0);
+            int maxHp = Convert.ToInt32(Bridge.Prop(pHealth, "Max") ?? 0);
+            int effectiveTarget = Math.Min(maxHp, targetHp);
+            if (curHp >= effectiveTarget) return true;
+
+            int foodQty = GetSelectedFoodQuantity(game);
+            if (minFoodQty > 0 && foodQty < minFoodQty)
+            {
+                failReason = $"low_food ({foodQty} < {minFoodQty})";
+                if (stopOnFail) StopActiveActionOnMain(game);
+                return false;
+            }
+            if (foodQty <= 0)
+            {
+                failReason = "no_selected_food";
+                if (stopOnFail) StopActiveActionOnMain(game);
+                return false;
+            }
+
+            var manualEat = foodComp.GetType().GetMethod("ManualEat", Type.EmptyTypes);
+            if (manualEat == null)
+            {
+                failReason = "ManualEat_missing";
+                if (stopOnFail) StopActiveActionOnMain(game);
+                return false;
+            }
+
+            int eats = 0;
+            while (curHp < effectiveTarget && eats < 20)
+            {
+                int prevHp = curHp;
+                manualEat.Invoke(foodComp, null);
+                curHp = Convert.ToInt32(Bridge.Prop(pHealth, "Current") ?? 0);
+                if (curHp <= prevHp) break;
+                eats++;
+                Interlocked.Increment(ref _proactiveEatCount);
+            }
+
+            int postFoodQty = GetSelectedFoodQuantity(game);
+            if (minFoodQty > 0 && postFoodQty < minFoodQty)
+            {
+                failReason = $"low_food_after_eat ({postFoodQty} < {minFoodQty})";
+                if (stopOnFail) StopActiveActionOnMain(game);
+                return false;
+            }
+            if (curHp < effectiveTarget && (abortHp <= 0 || curHp < abortHp))
+            {
+                failReason = $"proactive_eat_insufficient (hp={curHp} < target={effectiveTarget})";
+                if (stopOnFail) StopActiveActionOnMain(game);
+                return false;
+            }
+            return true;
+        }
+
+        private static void StopActiveActionOnMain(object game)
+        {
+            try
+            {
+                var am = Bridge.Prop(game, "ActionManager");
+                am?.GetType().GetMethod("TryStopActive", Type.EmptyTypes)?.Invoke(am, null);
+            }
+            catch { }
+        }
+
+        // ------------------------------------------------------------------
         // State & Disk Persistence helpers
         // ------------------------------------------------------------------
 
@@ -773,6 +1167,13 @@ namespace Melvor2Bridge
             _expectedEntity = null;
             _expectedActionId = null;
             _retryCount = 0;
+            _proactiveEatEnabled = false;
+            _proactiveTargetHp = 0;
+            _proactiveAbortHp = 0;
+            _proactiveMinFoodQty = 0;
+            _proactiveStopOnLowFood = true;
+            _proactiveEatCount = 0;
+            _activeCourseMaxHit = 0;
             _state.CurrentStepProgress = null;
         }
 
@@ -797,7 +1198,10 @@ namespace Melvor2Bridge
                     ActionCount = _stepActionCount,
                     SubActionCount = _stepSubActionCount,
                     KillCount = _stepKillCount,
-                    DungeonCount = _stepDungeonCount
+                    DungeonCount = _stepDungeonCount,
+                    ProactiveEatCount = _proactiveEatCount,
+                    ProactiveTargetHp = _proactiveEatEnabled ? _proactiveTargetHp : (int?)null,
+                    CourseMaxHit = _activeCourseMaxHit > 0 ? _activeCourseMaxHit : (int?)null
                 };
             }
             _state.UpdatedAtUtc = DateTime.UtcNow.ToString("o");
@@ -958,6 +1362,12 @@ namespace Melvor2Bridge
     {
         [JsonPropertyName("min_food_qty")] public int? MinFoodQty { get; set; }
         [JsonPropertyName("stop_on_low_food")] public bool StopOnLowFood { get; set; } = true;
+        [JsonPropertyName("proactive_eat")] public bool ProactiveEat { get; set; } = false;
+        [JsonPropertyName("eat_below_hp")] public int? EatBelowHp { get; set; }
+        [JsonPropertyName("eat_below_hp_percent")] public double? EatBelowHpPercent { get; set; }
+        [JsonPropertyName("eat_buffer")] public int EatBuffer { get; set; } = 15;
+        [JsonPropertyName("abort_below_hp")] public int? AbortBelowHp { get; set; }
+        [JsonPropertyName("allow_lethal")] public bool AllowLethal { get; set; } = false;
     }
 
     internal sealed class StepProgress
@@ -970,6 +1380,9 @@ namespace Melvor2Bridge
         [JsonPropertyName("sub_action_count")] public int SubActionCount { get; set; }
         [JsonPropertyName("kill_count")] public int KillCount { get; set; }
         [JsonPropertyName("dungeon_count")] public int DungeonCount { get; set; }
+        [JsonPropertyName("proactive_eat_count")] public int ProactiveEatCount { get; set; }
+        [JsonPropertyName("proactive_target_hp")] public int? ProactiveTargetHp { get; set; }
+        [JsonPropertyName("course_max_hit")] public int? CourseMaxHit { get; set; }
     }
 
     internal sealed class StepHistoryEntry

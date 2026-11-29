@@ -1,2 +1,3 @@
-# Melvor Idle 2 MCP connector package
-__version__ = '0.0.2-0117a'
+"""Melvor Idle 2 MCP server and offline save parser."""
+
+__version__ = "0.0.3-0117a"

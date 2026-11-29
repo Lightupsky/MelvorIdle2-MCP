@@ -84,13 +84,13 @@
 | `MelvorBase:WaterRune` | Water Rune | 5 | 3 | 2.0 | 1 | Rune Essence | Water Rune |  |
 | `MelvorBase:EarthRune` | Earth Rune | 10 | 3 | 2.0 | 1 | Rune Essence | Earth Rune |  |
 | `MelvorBase:FireRune` | Fire Rune | 20 | 4 | 2.0 | 1 | Rune Essence | Fire Rune |  |
-| `MelvorBase:DustRunePack` | Dust Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Air Rune (75%), Earth Rune (75%) | MasteryGuildRank({'Rank': 'SkilledRunecrafter'}) |
-| `MelvorBase:ElementalRunePack` | Elemental Rune Pack |  | 21 | 2.0 | 1 | Pure Essence | 2× Air Rune (50%), 2× Water Rune (50%), 2× Earth Rune (50%), 2× Fire Rune (50%) | MasteryGuildRank({'Rank': 'VeteranRunecrafter'}) |
-| `MelvorBase:LavaRunePack` | Lava Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Earth Rune (75%), Fire Rune (75%) | MasteryGuildRank({'Rank': 'SkilledRunecrafter'}) |
-| `MelvorBase:MistRunePack` | Mist Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Air Rune (75%), Water Rune (75%) | MasteryGuildRank({'Rank': 'SkilledRunecrafter'}) |
-| `MelvorBase:MudRunePack` | Mud Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Water Rune (75%), Earth Rune (75%) | MasteryGuildRank({'Rank': 'SkilledRunecrafter'}) |
-| `MelvorBase:SmokeRunePack` | Smoke Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Air Rune (75%), Fire Rune (75%) | MasteryGuildRank({'Rank': 'SkilledRunecrafter'}) |
-| `MelvorBase:SteamRunePack` | Steam Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Water Rune (75%), Fire Rune (75%) | MasteryGuildRank({'Rank': 'SkilledRunecrafter'}) |
+| `MelvorBase:DustRunePack` | Dust Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Air Rune (75%), Earth Rune (75%) | MasteryRank:SkilledRunecrafter |
+| `MelvorBase:ElementalRunePack` | Elemental Rune Pack |  | 21 | 2.0 | 1 | Pure Essence | 2× Air Rune (50%), 2× Water Rune (50%), 2× Earth Rune (50%), 2× Fire Rune (50%) | MasteryRank:VeteranRunecrafter |
+| `MelvorBase:LavaRunePack` | Lava Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Earth Rune (75%), Fire Rune (75%) | MasteryRank:SkilledRunecrafter |
+| `MelvorBase:MistRunePack` | Mist Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Air Rune (75%), Water Rune (75%) | MasteryRank:SkilledRunecrafter |
+| `MelvorBase:MudRunePack` | Mud Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Water Rune (75%), Earth Rune (75%) | MasteryRank:SkilledRunecrafter |
+| `MelvorBase:SmokeRunePack` | Smoke Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Air Rune (75%), Fire Rune (75%) | MasteryRank:SkilledRunecrafter |
+| `MelvorBase:SteamRunePack` | Steam Rune Pack |  | 15 | 2.0 | 1 | Pure Essence | Water Rune (75%), Fire Rune (75%) | MasteryRank:SkilledRunecrafter |
 
 ## RunecraftingElementalWizardGear
 

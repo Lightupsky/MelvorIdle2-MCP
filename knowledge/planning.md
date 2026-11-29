@@ -67,20 +67,38 @@
 - **商店核心优先级**：`Auto-Eat`（自动进食）→ `Bank Capacity`（银行格子，避免爆仓丢掉落）→ 工具升级 → 关键技能加成。
 
 ### 维度 4：全局与技能永久加成（Astrology / Bonfire / Journal / Heist / Pets）
-- **Astrology（占星，12 星座 / 280 节点）**：中后期极高 ROI 的跨技能永久 Buff 来源；挂机碎片时间或睡前可安排观星并用 `astrology_unlock_node` 点出关键节点。
+- **Astrology（占星，12 星座 / 240 节点）**：
+  - 调用 **`get_astrology(constellation=...)`** 可直接读取（实时或离线）每个星座当前累计知识（`knowledge`）、已解锁次/主节点 ID、**空闲可解锁槽位**与**下一级次节点知识阈值**（详见 `browse_knowledge("skills:astrology")`）。
+  - 规则：次节点按累计知识阈值解锁（不扣除知识），每解锁 4 个次节点免费获赠 1 个主节点名额；可直接用 `op: "astrology_unlock_node"` 点出高 ROI 永久加成节点！
 - **Firemaking（生火篝火，8 级篝火）**：升级与维持篝火可提供持续全局/技能增益；烧木练级同时清理 Firemaking 专精任务与篝火升级。
 - **Hunting 图鉴 & 陷阱（0.11.7alpha 加强）**：基础陷阱现已内置失败保底 `+2% FlatTrappingSuccessChance`；刷齐不同猎物与稀有亚种可提升 `HuntingJournalBonus`（24 项永久加成）。
 - **Thieving 劫案加成与分散事件**：推进不同地点偷窃可解锁 `ThievingHeistBonus`（16 项）与专属 Distractions。
-- **Agility（敏捷）**：5 项技巧（`Balancing`/`Climbing`/`Jumping`/`Evading`/`Rappelling`）经验独立累计，同时产出 Agility Marks 购买全技能套装与手套。
+- **Agility（敏捷 / 灵巧）**：5 项技巧（`Climbing`/`Jumping`/`Balancing`/`Swimming`/`Tumbling`）经验独立累计，同时产出 Agility Marks 购买全技能套装与手套。**注意：敏捷障碍失败会扣血且死亡会随机销毁一件敏捷工具带装备**，详见下方「维度 6：死亡风险与主动智能自动进食」。
 
 ### 维度 5：被动零占位技能（Farming & Ranching）
 - **完全不占主动作槽**：在队列开头及每 1.5–2 小时穿插瞬间步骤：`farming_harvest_all` → `farming_plant_all` → `farming_water_all` → `ranching_maintain`。
 - **0.11.7alpha 利好**：27 种农作物与堆肥的 **自动化解锁消耗（`AutomationCosts`）大幅下调约 30–50%**（如 Onion/Compost/Penril 仅需 1 个、Wheat 3 个），更早即可开启农田全自动循环！
 - 牧场产出的皮革/毛料/食材直接反哺 Crafting / Cooking / 任务提交。
 
-### 维度 6：战斗生态与安全守卫（Combat / Slayer / Prayer / Food）
-- **多目标协同**：打怪尽量同时满足「主线/支线击杀目标 + Slayer 屠魔任务 + 敌人掉落材料 + 战斗技能专精任务（注意部分专精任务限定近战/远程/魔法流派）」。
-- **强制安全守卫**：凡 `combat_fight` / `combat_dungeon` / `MelvorBase:Thieving` 步骤，必须先 `select_food` 确认食物充足，并配置 `"safety": { "min_food_qty": 20, "stop_on_low_food": true }`，避免挂机暴毙！
+### 维度 6：战斗 / 灵巧 / 偷窃死亡风险与主动智能自动进食（Proactive Auto-Eat）
+- **多目标协同**：打怪尽量同时满足「主线/支线击杀目标 + Slayer 屠魔任务 + 敌人掉落材料 + 战斗技能专精任务（`get_mastery_tasks` 现已完整展示战斗等级区间与敌我流派条件）」。
+- **自带 Auto-Eat 的盲区（极其重要！）**：
+  - 游戏自带 Auto-Eat 默认仅在 **25% Max HP**（Auto Eat 2 = 30%，Auto Eat 3 = 35%）时触发。
+  - **灵巧（Agility）障碍失败伤害（Max Hit）**、部分偷窃目标与高伤敌人的单次 Max Hit 往往**高于自带 Auto-Eat 血线**（例如 500 Max HP 时自带阈值仅 125 HP，而 `Climb5` 单次 Max Hit 高达 147、`Climb6` 高达 195！）。此时仅靠游戏自带 Auto-Eat **随时会被一击秒杀**（灵巧死亡还会**随机销毁工具带装备**）！
+- **双保险应对策略（`v2.3.0+` 调度器与静态校验已全面支持）**：
+  1. **求稳路线（优先推荐）**：查 `browse_knowledge("skills:agility")` 的 **Max Hit** 列，只选择 `Max Hit < 内置 Auto-Eat 阈值血量` 的赛道，或先修捷径 / 提升 Hitpoints 与 Auto Eat 档位。
+  2. **主动智能自动进食（Proactive Smart Auto-Eat）**：当 `内置 Auto-Eat 血线 ≤ Max Hit < Max HP` 且食物充足时，可在步骤 `safety` 中开启：
+     ```json
+     "safety": {
+       "proactive_eat": true,
+       "min_food_qty": 100,
+       "eat_buffer": 20,
+       "stop_on_low_food": true
+     }
+     ```
+     - **启动前预检与预补血**：调度器会实时计算赛道/路线的实际最高伤害 `courseMaxHit`（自动跳过已修捷径的障碍）；若 `courseMaxHit >= Max HP` 直接拒跑防秒杀；否则先调用 `ManualEat()` 把血线补至 `min(Max HP, courseMaxHit + eat_buffer)` 才启动动作！
+     - **事件驱动即时补血**：调度器直接订阅 `Combat.Player.GlobalHealth.SelfCurrentChanged`，**每次扣血当帧同步调用 `ManualEat()`** 将血线拉回安全阈值以上；一旦食物低于 `min_food_qty` 或补血失败，立即停步并暂停队列！
+  3. 凡 `combat_fight` / `combat_dungeon` / `MelvorBase:Thieving` / `MelvorBase:Agility` 步骤，必须先 `select_food` 确认食物充足，并配置 `safety` 守卫（还可选配 `eat_below_hp`、`eat_below_hp_percent`、`abort_below_hp`）。
 
 ---
 

@@ -455,13 +455,32 @@ namespace Melvor2Bridge
 
             var player = Bridge.FindComponent(game, "MelvorBase:Combat", "Player");
             var pHealth = Bridge.Prop(player, "GlobalHealth");
+            var foodComp = Bridge.FindComponent(game, "MelvorBase:Combat", "Food");
+            var foodStats = Bridge.Prop(foodComp, "Stats");
+            double aeThreshold = 0.25;
+            double aeLimit = 1.0;
+            int foodHealing = 0;
+            int aeHealing = 0;
+            if (foodStats != null)
+            {
+                if (Bridge.Prop(Bridge.Prop(foodStats, "AutoEatThreshold"), "Value") is double t) aeThreshold = t;
+                if (Bridge.Prop(Bridge.Prop(foodStats, "AutoEatLimit"), "Value") is double lim) aeLimit = lim;
+                if (Bridge.Prop(Bridge.Prop(foodStats, "Healing"), "Value") is int fh) foodHealing = fh;
+                if (Bridge.Prop(Bridge.Prop(foodStats, "AutoEatHealing"), "Value") is int aeh) aeHealing = aeh;
+            }
             if (pHealth != null)
             {
+                int maxHp = Convert.ToInt32(Bridge.Prop(pHealth, "Max") ?? 0);
                 outDict["player_health"] = new Dictionary<string, object>
                 {
                     ["current"] = Bridge.Prop(pHealth, "Current"),
-                    ["max"] = Bridge.Prop(pHealth, "Max"),
-                    ["percent"] = Bridge.Prop(pHealth, "Percent")
+                    ["max"] = maxHp,
+                    ["percent"] = Bridge.Prop(pHealth, "Percent"),
+                    ["auto_eat_threshold"] = Math.Round(aeThreshold, 4),
+                    ["auto_eat_hp"] = (int)Math.Round(aeThreshold * maxHp),
+                    ["auto_eat_limit"] = Math.Round(aeLimit, 4),
+                    ["food_healing"] = foodHealing,
+                    ["auto_eat_healing"] = aeHealing
                 };
             }
 
@@ -512,7 +531,6 @@ namespace Melvor2Bridge
             outDict["equipment"] = eqMap;
 
             // Food
-            var foodComp = Bridge.FindComponent(game, "MelvorBase:Combat", "Food");
             var selFood = Bridge.Prop(foodComp, "SelectedFood");
             if (selFood != null)
             {
@@ -522,7 +540,9 @@ namespace Melvor2Bridge
                 {
                     ["item"] = fid,
                     ["name"] = Bridge.NameOf(fItem),
-                    ["quantity"] = fid != null ? Bridge.GetBankItemQuantity(game, fid) : 0
+                    ["quantity"] = fid != null ? Bridge.GetBankItemQuantity(game, fid) : 0,
+                    ["healing"] = foodHealing,
+                    ["auto_eat_healing"] = aeHealing
                 };
             }
 
@@ -704,6 +724,134 @@ namespace Melvor2Bridge
             {
                 ["source"] = "live_bridge",
                 ["skills"] = skillsOut
+            });
+        }
+
+        // ------------------------------------------------------------------
+        // /astrology (constellation knowledge, node IDs, unlockable slots)
+        // ------------------------------------------------------------------
+
+        public static string BuildAstrology(string constellationFilter)
+        {
+            var game = Bridge.GetGame();
+            if (game == null) return Bridge.Serialize(new { error = "game not found" });
+
+            var astro = Bridge.FindComponent(game, "MelvorBase:Astrology", "Action");
+            if (astro == null) return Bridge.Serialize(new { error = "Astrology Action component not found" });
+
+            var needle = string.IsNullOrWhiteSpace(constellationFilter)
+                ? null
+                : constellationFilter.Trim().Split(':')[^1];
+
+            var list = new List<Dictionary<string, object>>();
+            int totalMinUnlocked = 0, totalMajUnlocked = 0, totalFreeMin = 0, totalFreeMaj = 0;
+
+            foreach (var ac in Bridge.EnumerateDictionaryValues(Bridge.Prop(astro, "ActiveConstellations")))
+            {
+                var cData = Bridge.Prop(ac, "Constellation");
+                var cid = Bridge.Prop(cData, "Id")?.ToString() ?? "";
+                var cname = Bridge.NameOf(cData);
+                if (needle != null
+                    && cid.IndexOf(needle, StringComparison.OrdinalIgnoreCase) < 0
+                    && cname.IndexOf(needle, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+
+                double knowledge = Convert.ToDouble(Bridge.Prop(ac, "Knowledge") ?? 0.0);
+                int availMinor = Convert.ToInt32(Bridge.Prop(ac, "AvailableMinorNodeCount") ?? 0);
+                int unlockedMinorCount = Convert.ToInt32(Bridge.Prop(ac, "MinorNodeUnlockCount") ?? 0);
+                int availMajor = Convert.ToInt32(Bridge.Prop(ac, "AvailableMajorNodeCount") ?? 0);
+                int unlockedMajorCount = Convert.ToInt32(Bridge.Prop(ac, "MajorNodeUnlockCount") ?? 0);
+                int freeMinor = Math.Max(0, availMinor - unlockedMinorCount);
+                int freeMajor = Math.Max(0, availMajor - unlockedMajorCount);
+
+                totalMinUnlocked += unlockedMinorCount;
+                totalMajUnlocked += unlockedMajorCount;
+                totalFreeMin += freeMinor;
+                totalFreeMaj += freeMajor;
+
+                // Next minor node knowledge cost from Constellation.MinorNodeUnlockKnowledge
+                double? nextCost = null;
+                double? toNext = null;
+                var knList = Bridge.Prop(cData, "MinorNodeUnlockKnowledge") as IList;
+                if (knList != null && availMinor < knList.Count)
+                {
+                    nextCost = Convert.ToDouble(knList[availMinor]);
+                    toNext = Math.Round(Math.Max(0.0, nextCost.Value - knowledge), 1);
+                }
+
+                var isMinM = ac.GetType().GetMethod("IsMinorNodeUnlocked");
+                var isMajM = ac.GetType().GetMethod("IsMajorNodeUnlocked");
+
+                var unlockedMinors = new List<string>();
+                var unlockableMinors = new List<string>();
+                if (Bridge.Prop(cData, "MinorNodes") is IEnumerable minNodes)
+                {
+                    foreach (var n in minNodes)
+                    {
+                        var nid = Bridge.Prop(n, "Id")?.ToString();
+                        if (nid == null) continue;
+                        bool unl = isMinM != null && isMinM.Invoke(ac, new[] { n }) is bool b && b;
+                        if (unl) unlockedMinors.Add(nid);
+                        else
+                        {
+                            var reqs = Bridge.Prop(n, "UnlockRequirements");
+                            bool met = reqs == null || (Bridge.Prop(reqs, "AreMet") is bool rm && rm);
+                            if (met && freeMinor > 0) unlockableMinors.Add(nid);
+                        }
+                    }
+                }
+
+                var unlockedMajors = new List<string>();
+                var unlockableMajors = new List<string>();
+                if (Bridge.Prop(cData, "MajorNodes") is IEnumerable majNodes)
+                {
+                    foreach (var n in majNodes)
+                    {
+                        var nid = Bridge.Prop(n, "Id")?.ToString();
+                        if (nid == null) continue;
+                        bool unl = isMajM != null && isMajM.Invoke(ac, new[] { n }) is bool b && b;
+                        if (unl) unlockedMajors.Add(nid);
+                        else
+                        {
+                            var reqs = Bridge.Prop(n, "UnlockRequirements");
+                            bool met = reqs == null || (Bridge.Prop(reqs, "AreMet") is bool rm && rm);
+                            if (met && freeMajor > 0) unlockableMajors.Add(nid);
+                        }
+                    }
+                }
+
+                list.Add(new Dictionary<string, object>
+                {
+                    ["id"] = cid,
+                    ["name"] = cname,
+                    ["knowledge"] = Math.Round(knowledge, 1),
+                    ["unlocked_minor_count"] = unlockedMinorCount,
+                    ["available_minor_slots"] = availMinor,
+                    ["free_minor_slots"] = freeMinor,
+                    ["next_minor_knowledge_cost"] = nextCost,
+                    ["knowledge_to_next_minor"] = toNext,
+                    ["unlocked_major_count"] = unlockedMajorCount,
+                    ["available_major_slots"] = availMajor,
+                    ["free_major_slots"] = freeMajor,
+                    ["unlocked_minor_nodes"] = unlockedMinors,
+                    ["unlocked_major_nodes"] = unlockedMajors,
+                    ["unlockable_minor_nodes"] = unlockableMinors,
+                    ["unlockable_major_nodes"] = unlockableMajors
+                });
+            }
+
+            return Bridge.Serialize(new Dictionary<string, object>
+            {
+                ["source"] = "live_bridge",
+                ["summary"] = new Dictionary<string, object>
+                {
+                    ["constellations"] = list.Count,
+                    ["total_minor_unlocked"] = totalMinUnlocked,
+                    ["total_major_unlocked"] = totalMajUnlocked,
+                    ["total_free_minor_slots"] = totalFreeMin,
+                    ["total_free_major_slots"] = totalFreeMaj
+                },
+                ["constellations"] = list
             });
         }
 

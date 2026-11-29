@@ -361,3 +361,9 @@
 |---|---|---|---|---|---|---|---|---|
 | `MelvorBase:StonehopperGloves` | Stonehopper Gloves | 20 | 33 | 2.0 | 15 | Careful Extractor Gloves, 25× Mithril Bar, 25× Green Toadskin | Stonehopper Gloves |  |
 | `MelvorBase:GroundDreamleaf` | Ground Dreamleaf | 45 | 33 | 2.0 | 2 | Dreamleaf | 10× Ground Dreamleaf |  |
+
+## 星界供奉奖励模式（Astral Offerings）
+
+- **ID**：`MelvorBase:AstralOfferings` | **解锁要求**：占星主节点:CeedyrMajor4
+- **适用分类**：BeastWeapons, BeastArmour
+- **等级段奖励**：1× Simple Gift Of Ceedyr (Lv.1-79), 1× Charitable Gift Of Ceedyr (Lv.80-99)

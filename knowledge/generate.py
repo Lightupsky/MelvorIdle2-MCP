@@ -193,6 +193,9 @@ class GameDB:
         if rtype == "QuestComplete":
             qid = d.get("Quest")
             return f"Quest:{self.quest_name(qid)}({short_id(qid)})"
+        if rtype == "QuestStepActive":
+            qid = d.get("Quest")
+            return f"QuestStep:{self.quest_name(qid)}#{d.get('Step')}"
         if rtype == "ShopPurchase":
             sp = d.get("ShopPurchase")
             sp_obj = self.shop_purchases.get(sp or "")
@@ -201,19 +204,58 @@ class GameDB:
             return f"Shop:{nm}" + (f"×{amt}" if amt and amt > 1 else "")
         if rtype == "EnemyStatistic":
             en = self.enemy_name(d.get("Enemy"))
-            return f"Kill {d.get('Value')}× {en}"
+            return f"击杀 {d.get('Value')}× {en}"
         if rtype == "DungeonStatistic":
-            return f"Clear {d.get('Value')}× {short_id(d.get('Dungeon'))}"
+            return f"通关 {d.get('Value')}× {short_id(d.get('Dungeon'))}"
         if rtype == "ItemFound":
-            return f"Found:{self.item_name(d.get('Item'))}"
+            return f"发现物品:{self.item_name(d.get('Item'))}"
         if rtype == "ItemOwned":
-            return f"Own {d.get('Quantity', 1)}× {self.item_name(d.get('Item'))}"
+            return f"持有 {d.get('Quantity', 1)}× {self.item_name(d.get('Item'))}"
+        if rtype == "ItemStatistic":
+            item_s = self.item_name(d.get("Item"))
+            stat_s = short_id(d.get("Statistic"))
+            return f"{stat_s}: {int(d.get('Value') or 0):,}× {item_s}"
+        if rtype == "ValueStatistic":
+            return f"{short_id(d.get('Statistic'))} ≥ {int(d.get('Value') or 0):,}"
         if rtype == "AgilityTechniqueLevel":
-            return f"AgilityTech:{short_id(d.get('Technique'))} Lv.{d.get('Level')}"
+            return f"敏捷技巧 {short_id(d.get('Technique'))} Lv.{d.get('Level')}"
+        if rtype == "AgilityNumTechniquesLevel":
+            return f"任意 {d.get('NumTechniques')} 项敏捷技巧达到 Lv.{d.get('Level')}"
+        if rtype == "AgilityCourseStatistic":
+            return f"完成敏捷赛道 {short_id(d.get('Course'))} {int(d.get('Value') or 0):,} 次"
+        if rtype == "AgilityShortcutsCreated":
+            return f"建造敏捷捷径 ≥ {d.get('Count')} 个"
         if rtype == "AstrologyMajorNodeUnlockCount":
-            return f"AstrologyMajorNodes≥{d.get('Count') or d.get('Value')}"
+            con = short_id(d.get("Constellation"))
+            cnt = d.get("Count") or d.get("Value")
+            return f"占星 {con} 解锁主节点 ≥ {cnt}" if con else f"占星解锁主节点 ≥ {cnt}"
+        if rtype == "AstrologyMinorNodeUnlockCount":
+            con = short_id(d.get("Constellation"))
+            cnt = d.get("Count") or d.get("Value")
+            return f"占星 {con} 解锁次节点 ≥ {cnt}" if con else f"占星解锁次节点 ≥ {cnt}"
+        if rtype == "AstrologyMajorNodeUnlocked":
+            return f"占星主节点:{short_id(d.get('MajorNode'))}"
+        if rtype == "AstrologyEventStatistic":
+            return f"占星观测 {short_id(d.get('Event'))} {int(d.get('Value') or 0):,} 次"
         if rtype == "SlayerMasterStatistic":
-            return f"Slayer({short_id(d.get('Master'))})≥{d.get('Value')}"
+            return f"屠魔大师 {short_id(d.get('Master'))} 完成任务 ≥ {d.get('Value')}"
+        if rtype == "PetUnlocked":
+            pet_id = d.get("Pet")
+            pet_obj = self.by_type.get("Pet", {}).get(pet_id or "")
+            pnm = display_name(pet_obj) if pet_obj else short_id(pet_id)
+            return f"解锁宠物 {pnm} ({short_id(pet_id)})"
+        if rtype == "RanchingAnimalStatistic":
+            return f"牧场 {short_id(d.get('Animal'))} {short_id(d.get('Statistic'))} ≥ {int(d.get('Value') or 0):,}"
+        if rtype == "HuntingMaxLevelAnimals":
+            return f"狩猎图鉴 {d.get('Count')} 种动物达到 Lv.{d.get('Level')}"
+        if rtype == "HuntingUniqueRareSpeciesFound":
+            return f"狩猎发现 {d.get('Count')} 种稀有物种"
+        if rtype == "HuntingUniqueCollectablesFound":
+            return f"狩猎发现 {d.get('Count')} 种收集品"
+        if rtype == "HuntingAnimalSpecies":
+            return f"狩猎捕获物种 {short_id(d.get('Species'))} ≥ {int(d.get('Value') or 0):,}"
+        if rtype == "MasteryGuildRank":
+            return f"MasteryRank:{short_id(d.get('Rank'))}"
         if rtype == "Completion":
             return f"Completion:{d}"
         # Fallback compact format
@@ -288,66 +330,319 @@ class GameDB:
             parts.append(s)
         return ", ".join(parts)
 
+    def parse_goal_conditions(self, conds: list | None) -> tuple[list[dict], list[str], dict]:
+        """Parse Goal.Data.Conditions into (structured_list, text_parts, flat_fields)."""
+        structured: list[dict] = []
+        texts: list[str] = []
+        flat: dict = {}
+        for c in conds or []:
+            ctype = short_id(c.get("Type"))
+            cd = c.get("Data") or {}
+            comp_side = short_id((cd.get("Component") or {}).get("Component"))
+            if ctype == "EnemyCombatLevelCondition":
+                mn = cd.get("MinCombatLevel")
+                mx = cd.get("MaxCombatLevel")
+                structured.append({
+                    "type": ctype,
+                    "min_combat_level": mn,
+                    "max_combat_level": mx,
+                })
+                if mn is not None:
+                    flat["enemy_combat_level_min"] = mn
+                if mx is not None:
+                    flat["enemy_combat_level_max"] = mx
+                if mn is not None and mx is not None:
+                    texts.append(f"战斗等级 {mn}–{mx} 的敌人")
+                elif mn is not None:
+                    texts.append(f"战斗等级 ≥ {mn} 的敌人")
+                elif mx is not None:
+                    texts.append(f"战斗等级 ≤ {mx} 的敌人")
+            elif ctype == "CharacterUsingCombatStyle":
+                style = short_id(cd.get("Style"))
+                target = comp_side or "Player"
+                structured.append({
+                    "type": ctype,
+                    "character": target,
+                    "style": cd.get("Style"),
+                })
+                if target == "Enemy":
+                    flat["enemy_combat_style"] = style
+                    texts.append(f"敌人使用 {style}")
+                else:
+                    flat["combat_style"] = style
+                    texts.append(f"使用 {style}")
+            elif ctype == "CharacterUsingStance":
+                stance = short_id(cd.get("Stance"))
+                target = comp_side or "Player"
+                structured.append({
+                    "type": ctype,
+                    "character": target,
+                    "stance": cd.get("Stance"),
+                })
+                if target == "Enemy":
+                    flat["enemy_stance"] = stance
+                    texts.append(f"敌人架势 {stance}")
+                else:
+                    flat["stance"] = stance
+                    texts.append(f"架势 {stance}")
+            elif ctype == "FightingSlayerTask":
+                structured.append({"type": ctype})
+                flat["slayer_task_only"] = True
+                texts.append("屠魔任务目标")
+            elif ctype == "TotalPrayerCostActive":
+                min_cost = cd.get("MinBaseTotalCost")
+                cur = short_id(cd.get("PrayerCurrency"))
+                structured.append({
+                    "type": ctype,
+                    "min_base_total_cost": min_cost,
+                    "currency": cd.get("PrayerCurrency"),
+                })
+                flat["min_prayer_cost_active"] = min_cost
+                texts.append(f"激活祷告基础消耗 ≥ {min_cost} {cur}".strip())
+            elif ctype == "CharacterHasArmour":
+                mn = cd.get("MinArmour")
+                mx = cd.get("MaxArmour")
+                target = comp_side or "Enemy"
+                structured.append({
+                    "type": ctype,
+                    "character": target,
+                    "min_armour": mn,
+                    "max_armour": mx,
+                })
+                who = "敌人" if target == "Enemy" else "玩家"
+                if mn is not None and mx is not None:
+                    texts.append(f"{who}护甲 {mn}–{mx}")
+                elif mn is not None:
+                    texts.append(f"{who}护甲 ≥ {mn}")
+                elif mx is not None:
+                    texts.append(f"{who}护甲 ≤ {mx}")
+            elif ctype == "CharacterHasWard":
+                mn = cd.get("MinWard")
+                mx = cd.get("MaxWard")
+                target = comp_side or "Enemy"
+                structured.append({
+                    "type": ctype,
+                    "character": target,
+                    "min_ward": mn,
+                    "max_ward": mx,
+                })
+                who = "敌人" if target == "Enemy" else "玩家"
+                if mn is not None and mx is not None:
+                    texts.append(f"{who}护盾 {mn}–{mx}")
+                elif mn is not None:
+                    texts.append(f"{who}护盾 ≥ {mn}")
+                elif mx is not None:
+                    texts.append(f"{who}护盾 ≤ {mx}")
+            else:
+                compact = {k: short_id(v) if isinstance(v, str) else v for k, v in cd.items() if k not in ("IsOr", "Component")}
+                structured.append({"type": ctype, "data": compact})
+                texts.append(f"{ctype}({compact})" if compact else ctype)
+        return structured, texts, flat
+
+    def fmt_trigger_goal(self, tg: dict) -> tuple[str, str, str]:
+        """Format TriggerGoal -> (description, target_id, target_desc)."""
+        ttype = short_id(tg.get("Type"))
+        d = tg.get("Data") or {}
+        if ttype == "EquipmentItemEquipped":
+            iid = d.get("Item") or ""
+            nm = self.item_name(iid)
+            return f"装备物品 {nm} (`{short_id(iid)}`)", iid, nm
+        if ttype == "ToolbeltItemEquipped":
+            iid = d.get("Item") or ""
+            sc = d.get("SlotCategory") or ""
+            if iid:
+                nm = self.item_name(iid)
+                return f"工具带装备 {nm} (`{short_id(iid)}`)", iid, nm
+            return f"工具带装备 {short_id(sc)}", sc, short_id(sc)
+        if ttype == "RanchingSameAnimalCount":
+            aid = d.get("Animal") or ""
+            cnt = d.get("MinimumCount", 1)
+            same = "（同围栏）" if d.get("SameEnclosure") else ""
+            anm = short_id(aid)
+            return f"牧场同时饲养 ≥ {cnt} 只 {anm}{same}", aid, anm
+        compact = {k: short_id(v) if isinstance(v, str) else v for k, v in d.items() if k not in ("Component", "Chance", "Conditions")}
+        return f"触发:{ttype}({compact})" if compact else f"触发:{ttype}", "", ttype
+
+    def _recipe_or_cat_label(self, d: dict) -> tuple[str, str]:
+        """Return (display_label, target_id) for recipe/subcategory/category goals."""
+        if d.get("Recipe"):
+            rid = d["Recipe"]
+            return short_id(rid), rid
+        if d.get("Subcategory"):
+            sid = d["Subcategory"]
+            obj = self.by_type.get("RecipeSubcategory", {}).get(sid)
+            nm = display_name(obj) if obj else short_id(sid)
+            return f"[{nm}]", sid
+        if d.get("Category"):
+            cid = d["Category"]
+            obj = self.by_type.get("RecipeCategory", {}).get(cid)
+            nm = display_name(obj) if obj else short_id(cid)
+            return f"[{nm}]", cid
+        return "任意配方", ""
+
     def fmt_goal(self, g: dict) -> str:
         gtype = short_id(g.get("Type"))
         d = g.get("Data") or {}
         mx = d.get("MaxProgress", 1)
+        mx_s = f"{int(mx):,}" if isinstance(mx, (int, float)) and mx == int(mx) else str(mx)
+        _, cond_texts, cond_flat = self.parse_goal_conditions(d.get("Conditions"))
+
+        def _append_conds(base: str, skip_style: str | None = None, skip_stance: str | None = None) -> str:
+            extras = []
+            for ct in cond_texts:
+                if skip_style and ct == f"使用 {skip_style}":
+                    continue
+                if skip_stance and ct == f"架势 {skip_stance}":
+                    continue
+                extras.append(ct)
+            return f"{base}（{'，'.join(extras)}）" if extras else base
+
         if gtype == "CombatKillEnemy":
-            style = short_id(d.get("PlayerCombatStyle"))
-            extra = f" [{style}]" if style else ""
-            return f"击杀 {mx}× {self.enemy_name(d.get('Enemy'))}{extra}"
+            style = short_id(d.get("PlayerCombatStyle")) or cond_flat.get("combat_style") or ""
+            stance = short_id(d.get("PlayerStance")) or cond_flat.get("stance") or ""
+            en = self.enemy_name(d.get("Enemy")) if d.get("Enemy") else ""
+            # Promote combat-level / enemy-style condition into target text when Enemy is null
+            rem_conds = list(cond_texts)
+            if not en:
+                lvl_parts = [c for c in rem_conds if c.startswith("战斗等级")]
+                if lvl_parts:
+                    en = lvl_parts[0]
+                    rem_conds.remove(lvl_parts[0])
+                elif "屠魔任务目标" in rem_conds:
+                    en = "屠魔任务目标"
+                    rem_conds.remove("屠魔任务目标")
+                else:
+                    en = "任意敌人"
+            rem_conds = [c for c in rem_conds if c != f"使用 {style}" and c != f"架势 {stance}"]
+            tags = [x for x in (style, stance) if x]
+            tag_s = f" [{'/'.join(tags)}]" if tags else ""
+            cond_s = f"（{'，'.join(rem_conds)}）" if rem_conds else ""
+            return f"击杀 {mx_s}× {en}{cond_s}{tag_s}"
+        if gtype == "CombatKillEnemyTime":
+            sec = round(float(d.get("TimeMS") or 0) / 1000, 1)
+            en = self.enemy_name(d.get("Enemy")) if d.get("Enemy") else "敌人"
+            return _append_conds(f"{sec:g}s 内击杀 {mx_s}× {en}")
         if gtype == "CompleteDungeon":
-            return f"通关 {mx}× {short_id(d.get('Dungeon'))}"
+            return _append_conds(f"通关 {mx_s}× {short_id(d.get('Dungeon'))}")
         if gtype == "ActionGainItem":
             ent = short_id((d.get("Component") or {}).get("Entity"))
-            return f"通过 {ent} 获取 {mx}× {self.item_name(d.get('Item'))}"
+            it = self.item_name(d.get("Item")) if d.get("Item") else "任意物品"
+            return _append_conds(f"通过 {ent} 获取 {mx_s}× {it}")
         if gtype == "ArtisanCreateRecipe":
             ent = short_id((d.get("Component") or {}).get("Entity"))
-            return f"{ent} 制作 {mx}× {short_id(d.get('Recipe'))}"
+            lbl, _ = self._recipe_or_cat_label(d)
+            return _append_conds(f"{ent} 制作 {mx_s}× {lbl}")
+        if gtype == "ArtisanCreateRecipeGoalCategory":
+            ent = short_id((d.get("Component") or {}).get("Entity"))
+            return _append_conds(f"{ent} 制作 {mx_s}× [{short_id(d.get('GoalCategory'))}]")
         if gtype == "MiningMineRock":
-            return f"采矿 {mx}× {short_id(d.get('Recipe') or d.get('Rock'))}"
+            lbl, _ = self._recipe_or_cat_label(d)
+            if lbl == "任意配方" and d.get("Rock"):
+                lbl = short_id(d.get("Rock"))
+            return _append_conds(f"采矿 {mx_s}× {lbl}")
+        if gtype == "MiningEarlyBreak":
+            lbl = short_id(d.get("Recipe")) if d.get("Recipe") else "矿石"
+            return _append_conds(f"采矿触发提前破岩 {mx_s} 次 ({lbl})")
         if gtype == "WoodcuttingCutTree":
-            return f"伐木 {mx}× {short_id(d.get('Recipe') or d.get('Tree'))}"
+            lbl = short_id(d.get("Recipe") or d.get("Tree")) or "任意树木"
+            return _append_conds(f"伐木 {mx_s}× {lbl}")
+        if gtype == "WoodcuttingDamageTree":
+            lbl = short_id(d.get("Recipe")) if d.get("Recipe") else "树木"
+            return _append_conds(f"伐木对 {lbl} 造成总伤害 {mx_s}")
+        if gtype == "WoodcuttingInstantCut":
+            lbl = short_id(d.get("Recipe")) if d.get("Recipe") else "树木"
+            return _append_conds(f"伐木触发瞬间砍倒 {mx_s} 次 ({lbl})")
+        if gtype == "FishingFishRecipe":
+            lbl = short_id(d.get("Recipe")) if d.get("Recipe") else "任意钓点"
+            return _append_conds(f"钓鱼 {mx_s}× {lbl}")
         if gtype == "FiremakingBurnRecipe":
-            return f"生火燃烧 {mx}× {short_id(d.get('Recipe'))}"
+            lbl = short_id(d.get("Recipe")) if d.get("Recipe") else "任意木材"
+            return _append_conds(f"生火燃烧 {mx_s}× {lbl}")
         if gtype == "FarmingPlantRecipe":
-            return f"农耕种植 {mx}× {short_id(d.get('Recipe'))}"
+            lbl, _ = self._recipe_or_cat_label(d)
+            return _append_conds(f"农耕种植 {mx_s}× {lbl}")
+        if gtype == "FarmingHarvestRecipe":
+            lbl, _ = self._recipe_or_cat_label(d)
+            return _append_conds(f"农耕收获 {mx_s}× {lbl}")
         if gtype == "HuntingTrapAnimal":
-            return f"狩猎捕获 {mx}× {short_id(d.get('Animal') or d.get('Recipe'))}"
+            tgt = short_id(d.get("Species") or d.get("Animal") or d.get("Recipe")) or "任意猎物"
+            flags = []
+            if d.get("UsingBait"):
+                flags.append("使用诱饵")
+            if d.get("WithoutFail"):
+                flags.append("零失败")
+            fl = f" [{','.join(flags)}]" if flags else ""
+            return _append_conds(f"狩猎捕获 {mx_s}× {tgt}{fl}")
+        if gtype == "HuntingTrapAnimalLocation":
+            return _append_conds(f"在 {short_id(d.get('Location'))} 狩猎捕获 {mx_s} 次")
         if gtype == "ThievingPickpocketTarget":
             target = short_id(d.get("Recipe") or d.get("Target") or d.get("Location") or "目标")
-            return f"窃取 {mx}× {target}"
+            return _append_conds(f"窃取 {mx_s}× {target}")
+        if gtype == "ThievingPickpocketTargetType":
+            loc = short_id(d.get("Location")) or "任意地点"
+            tt = short_id(d.get("TargetType")) or "目标"
+            return _append_conds(f"在 {loc} 偷窃 {mx_s}× [{tt}]")
         if gtype == "AgilityCompleteCourse":
-            return f"敏捷完成 {mx}× {short_id(d.get('Course'))}"
+            return _append_conds(f"敏捷完成 {mx_s}× {short_id(d.get('Course'))}")
         if gtype == "AstrologyObserveEvent":
-            return f"占星观测 {mx}× {short_id(d.get('Constellation') or d.get('Event') or '事件')}"
+            return _append_conds(f"占星观测 {mx_s}× {short_id(d.get('Constellation') or d.get('Event') or '事件')}")
         if gtype == "CookRecipe":
-            return f"烹饪 {mx}× {short_id(d.get('Recipe'))}"
-        if gtype == "FarmingHarvestRecipe":
-            return f"农耕收获 {mx}× {short_id(d.get('Recipe'))}"
+            lbl, _ = self._recipe_or_cat_label(d)
+            return _append_conds(f"烹饪 {mx_s}× {lbl}")
         if gtype == "ActionGainItemValue":
             ent = short_id((d.get("Component") or {}).get("Entity"))
-            return f"{ent} 产出总价值 ≥ {int(mx):,} GP"
+            it = self.item_name(d.get("Item")) if d.get("Item") else ""
+            it_s = f"({it})" if it else ""
+            return _append_conds(f"{ent} 产出总价值{it_s} ≥ {mx_s} GP")
         if gtype == "CombatDamageEnemy":
-            return f"造成总伤害 {int(mx):,}"
+            en = f"对 {self.enemy_name(d.get('Enemy'))} " if d.get("Enemy") else ""
+            return _append_conds(f"{en}造成总伤害 {mx_s}")
         if gtype == "CombatEvadeAttacks":
-            return f"闪避攻击 {int(mx):,} 次"
+            en = f"（来自 {self.enemy_name(d.get('Enemy'))}）" if d.get("Enemy") else ""
+            return _append_conds(f"闪避攻击 {mx_s} 次{en}")
         if gtype == "CombatSingleHitDamage":
-            return f"单次命中伤害 ≥ {int(mx):,}"
+            min_dmg = d.get("MinDamage")
+            if min_dmg:
+                return _append_conds(f"单次命中伤害 ≥ {int(min_dmg):,} 共 {mx_s} 次")
+            return _append_conds(f"单次命中伤害 ≥ {mx_s}")
         if gtype == "CombatHealFromAutoEat":
-            return f"自动进食回复 {int(mx):,}"
-        if gtype == "ArtisanPreserveItem":
-            ent = short_id((d.get("Component") or {}).get("Entity"))
-            return f"{ent} 触发材料保留 {int(mx):,} 次"
+            return _append_conds(f"自动进食回复 {mx_s}")
+        if gtype == "CombatStealHitpoints":
+            return _append_conds(f"生命偷取回复 {mx_s}")
+        if gtype == "CombatDamageDealtByEffect":
+            return _append_conds(f"通过状态 {short_id(d.get('CombatEffect'))} 造成伤害 {mx_s}")
+        if gtype == "CombatApplyEffect":
+            return _append_conds(f"施加状态 {short_id(d.get('Effect'))} {mx_s} 次")
+        if gtype == "CombatDamageNegatedByWard":
+            return _append_conds(f"护盾(Ward)抵挡伤害 {mx_s}")
+        if gtype == "SpendPrayerCurrency":
+            cur = short_id(d.get("Currency")) or "PrayerPoints"
+            return _append_conds(f"消耗 {mx_s} {cur}")
+        if gtype in ("ArtisanPreserveItem", "PreserveHerbloreItem", "PreserveCookingItem"):
+            ent = short_id((d.get("Component") or {}).get("Entity")) or gtype.replace("Preserve", "").replace("Item", "")
+            it = self.item_name(d.get("Item")) if d.get("Item") else "材料"
+            return _append_conds(f"{ent} 触发保留 {mx_s}× {it}")
         if gtype == "ArtisanSkipStep":
             ent = short_id((d.get("Component") or {}).get("Entity"))
-            return f"{ent} 跳过步骤 {int(mx):,} 次"
+            return _append_conds(f"{ent} 跳过步骤 {mx_s} 次")
         if gtype == "ArtisanCompleteStep":
             ent = short_id((d.get("Component") or {}).get("Entity"))
-            return f"{ent} 完成步骤 {int(mx):,} 次"
+            lbl = f" ({short_id(d.get('Recipe'))})" if d.get("Recipe") else ""
+            return _append_conds(f"{ent} 完成步骤 {mx_s} 次{lbl}")
+        if gtype == "HerbloreBrewPotionGroup":
+            pot = short_id(d.get("Potency"))
+            pg = short_id(d.get("PotionGroup"))
+            pot_s = f" [{pot}]" if pot else ""
+            return _append_conds(f"炼金酿造 {mx_s}× {pg}{pot_s}")
         if gtype == "HerbloreBrewPotionCategory":
-            return f"炼金酿造 {int(mx):,}× {short_id(d.get('Category') or d.get('PotionClass') or '药水')}"
-        return f"{gtype} (×{mx}) { {k: short_id(v) if isinstance(v, str) else v for k, v in d.items() if k not in ('Id', 'MaxProgress', 'Component', 'Conditions')} }"
+            pot = short_id(d.get("Potency"))
+            cat = short_id(d.get("Category") or d.get("PotionClass") or "药水")
+            pot_s = f" [{pot}]" if pot else ""
+            return _append_conds(f"炼金酿造 {mx_s}× {cat}{pot_s}")
+        if gtype == "RanchingPetAnimal":
+            tgt = short_id(d.get("Variant") or d.get("Animal")) or "任意牧场动物"
+            return _append_conds(f"抚摸 {mx_s} 次 {tgt}")
+        return _append_conds(f"{gtype} (×{mx_s}) { {k: short_id(v) if isinstance(v, str) else v for k, v in d.items() if k not in ('Id', 'MaxProgress', 'Component', 'Conditions')} }")
 
     def fmt_bonus_dict(self, bonuses: dict | None) -> str:
         if not bonuses:
@@ -355,12 +650,34 @@ class GameDB:
         parts = []
         for scope, key in (("", "Component"), ("Global.", "Global")):
             for b in bonuses.get(key) or []:
-                st = (b.get("Stat") or {}).get("Name", "")
+                st = (b.get("Stat") or {}).get("Name", "") or b.get("StatGroup", "")
                 val = b.get("Value")
-                if isinstance(val, float) and abs(val) < 1.5 and ("Chance" in st or "Percent" in st or "Multiplier" in st or "Preservation" in st):
-                    parts.append(f"{scope}{st} {val*100:+.1f}%")
+                lc = b.get("LocalContext") or {}
+                ent = short_id((lc.get("Component") or {}).get("Entity"))
+                ctx_extras = [
+                    short_id(lc.get(ck))
+                    for ck in ("Recipe", "Category", "Subcategory", "CombatStat", "CombatStyle", "DamageType", "Element", "Constellation", "Technique", "Effect", "Item")
+                    if lc.get(ck) and lc.get(ck) != "Placeholder:Placeholder"
+                ]
+                prefix = scope
+                if not scope and ent:
+                    prefix = f"{ent}."
+                ctx_s = f"({','.join(ctx_extras)})" if ctx_extras else ""
+                if isinstance(val, float) and abs(val) < 2.5 and (
+                    "Chance" in st or "Percent" in st or "Multiplier" in st or "Preservation" in st
+                    or "Threshold" in st or "Efficiency" in st or "Lifesteal" in st
+                ):
+                    parts.append(f"{prefix}{st}{ctx_s} {val*100:+.1f}%")
                 else:
-                    parts.append(f"{scope}{st} {val:+g}" if isinstance(val, (int, float)) else f"{scope}{st}={val}")
+                    parts.append(f"{prefix}{st}{ctx_s} {val:+g}" if isinstance(val, (int, float)) else f"{prefix}{st}{ctx_s}={val}")
+        for ce in bonuses.get("CombatEffect") or []:
+            mod = ce.get("Modifier") or ce
+            eff = short_id(((mod.get("Effect") or {}).get("Data") or {}).get("Effect"))
+            ch = ce.get("Chance")
+            trig = short_id((mod.get("Trigger") or {}).get("Type"))
+            if eff:
+                ch_s = f"{round(float(ch)*100, 1):g}% " if ch is not None and float(ch) < 1.0 else ""
+                parts.append(f"Effect:{ch_s}{eff}" + (f"@{trig}" if trig else ""))
         return ", ".join(parts)
 
 
@@ -504,8 +821,14 @@ def generate_artisan_skill(db: GameDB, entity_id: str, skill_name: str, registry
             lvl = db.req_level(r.get("Requirements"), skill_name)
             xp = r.get("BaseExperience", "")
             iv = r.get("BaseInterval")
-            if iv is None and r.get("BaseBrewingInterval"):
-                iv = (r.get("BaseBrewingInterval") or 0) + (r.get("BaseStirringInterval") or 0) + (r.get("BaseBottlingInterval") or 0)
+            if iv is None and (r.get("BasePreparingInterval") or r.get("BaseBrewingInterval")):
+                iv = (
+                    (r.get("BasePreparingInterval") or 0)
+                    + (r.get("BaseHeatingInterval") or 0)
+                    + (r.get("BaseBrewingInterval") or 0)
+                    + (r.get("BaseStirringInterval") or 0)
+                    + (r.get("BaseBottlingInterval") or 0)
+                )
             iv_s = round(iv / 1000, 2) if iv else ""
             steps = r.get("Steps") or ""
             ing = db.fmt_costs(r.get("Ingredients"))
@@ -518,10 +841,34 @@ def generate_artisan_skill(db: GameDB, entity_id: str, skill_name: str, registry
     if entity_id == "MelvorBase:Firemaking" and db.objs.get("FiremakingBonfire"):
         lines.append("## 篝火（Bonfires）")
         lines.append("")
-        lines.append("| ID | 名称 | 需求 | 成本 |")
-        lines.append("|---|---|---|---|")
+        lines.append("| ID | 名称 | 需求 | 成本 | 加成 |")
+        lines.append("|---|---|---|---|---|")
         for bf in db.objs["FiremakingBonfire"]:
-            lines.append(f"| `{full_id(bf['Id'])}` | {md_escape(display_name(bf))} | {md_escape(db.fmt_reqs(bf.get('Requirements')))} | {md_escape(db.fmt_costs(bf.get('PurchaseCosts') or bf.get('Costs')))} |")
+            lines.append(f"| `{full_id(bf['Id'])}` | {md_escape(display_name(bf))} | {md_escape(db.fmt_reqs(bf.get('Requirements')))} | {md_escape(db.fmt_costs(bf.get('PurchaseCosts') or bf.get('Costs')))} | {md_escape(db.fmt_bonus_dict(bf.get('Bonuses')))} |")
+        lines.append("")
+
+    # Smithing Sacrificial Anvil Reward Mode
+    if entity_id == "MelvorBase:Smithing" and db.objs.get("SacrificialAnvilRewardMode"):
+        lines.append("## 献祭铁砧奖励模式（Sacrificial Anvil）")
+        lines.append("")
+        for m in db.objs["SacrificialAnvilRewardMode"]:
+            cats = ", ".join(short_id(c) for c in (m.get("AllowedCategories") or []))
+            colls = ", ".join(f"{db.item_name(c.get('Item'))}(w={c.get('Weight',1)})" for c in (m.get("Collectables") or []))
+            lines.append(f"- **ID**：`{full_id(m['Id'])}` | **解锁要求**：{db.fmt_reqs(m.get('UnlockRequirements'))}")
+            lines.append(f"- **适用分类**：{cats}")
+            lines.append(f"- **效果**：额外 XP ×{m.get('BonusXpMultiplier')} (权重 {m.get('BonusXpWeight')}) · 额外售价 ×{m.get('BonusSaleValueMultiplier')} (权重 {m.get('BonusSaleValueWeight')}) · 收集品 (权重 {m.get('CollectableWeight')}): {colls}")
+        lines.append("")
+
+    # Beastcrafting Astral Offerings Reward Mode
+    if entity_id == "MelvorBase:Beastcrafting" and db.objs.get("AstralOfferingsRewardMode"):
+        lines.append("## 星界供奉奖励模式（Astral Offerings）")
+        lines.append("")
+        for m in db.objs["AstralOfferingsRewardMode"]:
+            cats = ", ".join(short_id(c) for c in (m.get("AllowedCategories") or []))
+            rews = ", ".join(f"{r.get('Quantity',1)}× {db.item_name(r.get('Item'))} (Lv.{r.get('MinLevel')}-{r.get('MaxLevel')})" for r in (m.get("Rewards") or []))
+            lines.append(f"- **ID**：`{full_id(m['Id'])}` | **解锁要求**：{db.fmt_reqs(m.get('UnlockRequirements'))}")
+            lines.append(f"- **适用分类**：{cats}")
+            lines.append(f"- **等级段奖励**：{rews}")
         lines.append("")
 
     return "\n".join(lines)
@@ -603,35 +950,64 @@ def generate_fishing(db: GameDB) -> str:
 def generate_hunting(db: GameDB) -> str:
     recs = list(db.objs.get("HuntingAnimal", []))
     recs.sort(key=lambda r: (db.req_level(r.get("Requirements"), "Hunting") or 999, display_name(r)))
+    locs = db.objs.get("HuntingLocation", [])
+    species = db.objs.get("HuntingAnimalSpecies", [])
     lines = [
         "# Hunting（狩猎）",
         "",
-        f"> 实体 ID：`MelvorBase:Hunting` | 组件：`Action` | 猎物：{len(recs)}",
+        f"> 实体 ID：`MelvorBase:Hunting` | 组件：`Action` | 猎物：{len(recs)} | 狩猎地：{len(locs)} | 物种变体：{len(species)}",
         "",
-        "| ID | 名称 | 区域 | 等级 | 经验 | 工具 / 陷阱 / 诱饵 | 追踪/捕陷阱率 | 产物 |",
-        "|---|---|---|---|---|---|---|---|",
+        "## 狩猎区域（Hunting Locations）",
+        "",
+        "| ID | 名称 | 勘察间隔(s) | 勘察经验 | 洞察率 | 需求 |",
+        "|---|---|---|---|---|---|",
     ]
+    for loc in locs:
+        iv = round((loc.get("BaseSurveyInterval") or 0) / 1000, 1)
+        ic = round(float(loc.get("BaseInsightsChance") or 0) * 100, 1)
+        lines.append(f"| `{full_id(loc['Id'])}` | {md_escape(display_name(loc))} | {iv} | {loc.get('BaseSurveyingExperience','')} | {ic:g}% | {md_escape(db.fmt_reqs(loc.get('Requirements')))} |")
+    lines.append("")
+
+    lines.append("## 猎物（Hunting Animals）")
+    lines.append("")
+    lines.append("| ID | 名称 | 区域 | 等级 | 经验 | 工具 / 陷阱 / 诱饵 | 追踪/捕陷阱率 | 无陷阱 | 产物 |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
     for r in recs:
         rid = full_id(r["Id"])
         lvl = db.req_level(r.get("Requirements"), "Hunting") or ""
         gear = f"{short_id(r.get('Tool'))} / {short_id(r.get('TrapType'))} / {db.item_name(r.get('PreferredBait'))}"
         ch = f"{round(float(r.get('BaseTrackSuccessChance') or 0)*100)}% / {round(float(r.get('BaseTrapSuccessChance') or 0)*100)}%"
+        trapless = "✓" if r.get("EnableTrapless") else ""
         prods = db.fmt_item_list(r.get("Products"))
-        lines.append(f"| `{rid}` | {md_escape(display_name(r))} | {short_id(r.get('Location'))} | {lvl} | {r.get('BaseExperience','')} | {md_escape(gear)} | {ch} | {md_escape(prods)} |")
+        lines.append(f"| `{rid}` | {md_escape(display_name(r))} | {short_id(r.get('Location'))} | {lvl} | {r.get('BaseExperience','')} | {md_escape(gear)} | {ch} | {trapless} | {md_escape(prods)} |")
     lines.append("")
+
+    if species:
+        lines.append("## 稀有/特殊物种与收集品（Hunting Species）")
+        lines.append("")
+        lines.append("| ID | 名称 | 额外掉落 / 收集品 | 需求 |")
+        lines.append("|---|---|---|---|")
+        for sp in species:
+            ex = db.fmt_item_list(sp.get("ExtraProducts"))
+            lines.append(f"| `{full_id(sp['Id'])}` | {md_escape(display_name(sp))} | {md_escape(ex)} | {md_escape(db.fmt_reqs(sp.get('Requirements')))} |")
+        lines.append("")
     return "\n".join(lines)
 
 
 def generate_thieving(db: GameDB) -> str:
     recs = list(db.objs.get("ThievingRecipe", []))
     recs.sort(key=lambda r: (db.req_level(r.get("Requirements"), "Thieving") or 999, display_name(r)))
+    dists = db.objs.get("ThievingDistraction", [])
     lines = [
         "# Thieving（偷窃）",
         "",
-        f"> 实体 ID：`MelvorBase:Thieving` | 组件：`Action` | 目标：{len(recs)}",
+        f"> 实体 ID：`MelvorBase:Thieving` | 组件：`Action` | 目标：{len(recs)} | 干扰装置：{len(dists)}",
+        "> **死亡风险提醒**：偷窃失败会承受 `Damage` 伤害（Max Hit）并进入眩晕！规划时务必对比当前 Max HP 与 Auto-Eat 阈值，必要时开启 `safety.proactive_eat: true`。",
         "",
-        "| ID | 名称 | 地点 | 等级 | 经验 | 间隔(s) | 阶段 | 警觉/伤害 | 金币 | 战利品 |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "## 偷窃目标（Targets）",
+        "",
+        "| ID | 名称 | 类型 | 地点 | 等级 | 经验 | 间隔(s) | 阶段 | 警觉/最大伤害 | 金币 | 战利品 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in recs:
         rid = full_id(r["Id"])
@@ -640,24 +1016,35 @@ def generate_thieving(db: GameDB) -> str:
         cr = r.get("CurrencyReward") or {}
         gp = f"{cr.get('MinQuantity',0)}-{cr.get('MaxQuantity',0)}" if cr else ""
         loot_parts = []
-        for lk in ("CommonLoot", "RareLoot", "UniqueLoot"):
+        for tag, lk in (("C", "CommonDropTable"), ("R", "RareDropTable"), ("Fin", "CompletionDropTable")):
             tbl = r.get(lk) or []
             if isinstance(tbl, list) and tbl:
                 names = [db.item_name(x.get("Item")) for x in tbl[:4] if isinstance(x, dict)]
                 if names:
-                    loot_parts.append(f"{lk[:1]}:{','.join(names)}" + ("…" if len(tbl) > 4 else ""))
-        lines.append(f"| `{rid}` | {md_escape(display_name(r))} | {short_id(r.get('Category'))} | {lvl} | {r.get('BaseExperience','')} | {iv_s} | {r.get('Stages','')} | {r.get('Perception','')}/{r.get('Damage','')} | {gp} | {md_escape(' '.join(loot_parts))} |")
+                    loot_parts.append(f"{tag}:{','.join(names)}" + ("…" if len(tbl) > 4 else ""))
+        lines.append(f"| `{rid}` | {md_escape(display_name(r))} | {short_id(r.get('RecipeType'))} | {short_id(r.get('Location') or r.get('Category'))} | {lvl} | {r.get('BaseExperience','')} | {iv_s} | {r.get('Stages','')} | {r.get('Perception','')}/{r.get('Damage','')} | {gp} | {md_escape(' '.join(loot_parts))} |")
     lines.append("")
+
+    if dists:
+        lines.append("## 干扰装置（Thieving Distractions）")
+        lines.append("")
+        lines.append("| ID | 名称 | 加成 | 需求 |")
+        lines.append("|---|---|---|---|")
+        for dt in dists:
+            mods = db.fmt_bonus_dict({"Component": dt.get("Bonuses") or []})
+            lines.append(f"| `{full_id(dt['Id'])}` | {md_escape(display_name(dt))} | {md_escape(mods)} | {md_escape(db.fmt_reqs(dt.get('Requirements')))} |")
+        lines.append("")
     return "\n".join(lines)
 
 
 def generate_farming(db: GameDB) -> str:
     recs = list(db.objs.get("FarmingRecipe", []))
     recs.sort(key=lambda r: (db.req_level(r.get("Requirements"), "Farming") or 999, display_name(r)))
+    plots = db.objs.get("FarmingPlot", [])
     lines = [
         "# Farming（农耕，被动技能）",
         "",
-        f"> 实体 ID：`MelvorBase:Farming` | 作物：{len(recs)} | 地块：{len(db.objs.get('FarmingPlot', []))} | 磨坊配方：{len(db.objs.get('GrainMillRecipe', []))}",
+        f"> 实体 ID：`MelvorBase:Farming` | 作物：{len(recs)} | 地块：{len(plots)} | 磨坊配方：{len(db.objs.get('GrainMillRecipe', []))}",
         "",
         "## 作物",
         "",
@@ -674,14 +1061,23 @@ def generate_farming(db: GameDB) -> str:
         lines.append(f"| `{rid}` | {md_escape(display_name(r))} | {short_id(r.get('Category'))} | {lvl} | {r.get('BaseExperience','')} | {mins} | {r.get('Regrows',0)} | {md_escape(ing)} | {md_escape(auto_cost)} | {md_escape(prod)} |")
     lines.append("")
 
+    if plots:
+        lines.append("## 地块（Farming Plots）")
+        lines.append("")
+        lines.append("| ID | 名称 | 分类 | 解锁费用 | 解锁需求 |")
+        lines.append("|---|---|---|---|---|")
+        for pl in plots:
+            lines.append(f"| `{full_id(pl['Id'])}` | {md_escape(display_name(pl))} | {short_id(pl.get('Category'))} | {md_escape(db.fmt_costs(pl.get('Costs')))} | {md_escape(db.fmt_reqs(pl.get('Requirements')))} |")
+        lines.append("")
+
     if db.objs.get("GrainMillRecipe"):
         lines.append("## 磨坊（Grain Mill）")
         lines.append("")
-        lines.append("| ID | 名称 | 间隔(s) | 材料 | 产物 |")
-        lines.append("|---|---|---|---|---|")
+        lines.append("| ID | 名称 | 间隔(s) | 经验 | 材料 | 产物 |")
+        lines.append("|---|---|---|---|---|---|")
         for g in db.objs["GrainMillRecipe"]:
-            iv = round((g.get("BaseInterval") or 0) / 1000, 1)
-            lines.append(f"| `{full_id(g['Id'])}` | {md_escape(display_name(g))} | {iv} | {md_escape(db.fmt_costs(g.get('Ingredients')))} | {md_escape(db.fmt_item_list(g.get('Products') or ([g['Product']] if g.get('Product') else [])))} |")
+            iv = round((g.get("BaseInterval") or 300000) / 1000, 1)
+            lines.append(f"| `{full_id(g['Id'])}` | {md_escape(display_name(g))} | {iv} | {g.get('BaseExperience','')} | {md_escape(db.fmt_costs(g.get('Ingredients')))} | {md_escape(db.fmt_item_list(g.get('Products') or ([g['Product']] if g.get('Product') else [])))} |")
         lines.append("")
     return "\n".join(lines)
 
@@ -689,67 +1085,314 @@ def generate_farming(db: GameDB) -> str:
 def generate_ranching(db: GameDB) -> str:
     recs = list(db.objs.get("RanchingAnimal", []))
     recs.sort(key=lambda r: (db.req_level(r.get("Requirements"), "Ranching") or 999, display_name(r)))
+    lands = db.objs.get("RanchingLand", [])
+    encs = db.objs.get("RanchingEnclosure", [])
+    upgs = db.objs.get("RanchingEnclosureUpgrade", [])
     lines = [
         "# Ranching（牧场，被动技能）",
         "",
-        f"> 实体 ID：`MelvorBase:Ranching` | 动物：{len(recs)} | 牧地：{len(db.objs.get('RanchingLand', []))} | 围栏：{len(db.objs.get('RanchingEnclosure', []))}",
+        f"> 实体 ID：`MelvorBase:Ranching` | 动物：{len(recs)} | 牧地：{len(lands)} | 围栏：{len(encs)} | 围栏升级：{len(upgs)} | 变体：{len(db.objs.get('RanchingAnimalVariant', []))}",
         "",
-        "| ID | 名称 | 等级 | 经验 | 购入费用 | 产出周期(min) | 产物 |",
-        "|---|---|---|---|---|---|---|",
+        "## 牧场动物（Animals）",
+        "",
+        "| ID | 名称 | 等级 | 经验 | 购入费用 | 饲料 | 产出周期(min) | 产物 |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for r in recs:
         rid = full_id(r["Id"])
         lvl = db.req_level(r.get("Requirements"), "Ranching") or ""
         mins = round((r.get("ProductInterval") or 0) / 60000, 1)
         cost = db.fmt_costs(r.get("PurchaseCosts"))
+        eats = db.fmt_item_list(r.get("Eats"))
         prods = db.fmt_item_list(r.get("Products") or ([r["Product"]] if r.get("Product") else []))
-        lines.append(f"| `{rid}` | {md_escape(display_name(r))} | {lvl} | {r.get('BaseExperience','')} | {md_escape(cost)} | {mins} | {md_escape(prods)} |")
+        lines.append(f"| `{rid}` | {md_escape(display_name(r))} | {lvl} | {r.get('BaseExperience','')} | {md_escape(cost)} | {md_escape(eats)} | {mins} | {md_escape(prods)} |")
     lines.append("")
+
+    if lands:
+        lines.append("## 牧地（Ranching Lands）")
+        lines.append("")
+        lines.append("| ID | 名称 | 解锁费用 | 需求 |")
+        lines.append("|---|---|---|---|")
+        for ld in lands:
+            lines.append(f"| `{full_id(ld['Id'])}` | {md_escape(display_name(ld))} | {md_escape(db.fmt_costs(ld.get('Costs')))} | {md_escape(db.fmt_reqs(ld.get('Requirements')))} |")
+        lines.append("")
+
+    if encs:
+        lines.append("## 围栏（Enclosures）")
+        lines.append("")
+        lines.append("| ID | 名称 | 容量 | 适配动物 | 建造费用 | 需求 |")
+        lines.append("|---|---|---|---|---|---|")
+        for ec_obj in encs:
+            ans = ", ".join(short_id(a) for a in (ec_obj.get("Animals") or []))
+            lines.append(f"| `{full_id(ec_obj['Id'])}` | {md_escape(display_name(ec_obj))} | {ec_obj.get('AnimalLimit','')} | {md_escape(ans)} | {md_escape(db.fmt_costs(ec_obj.get('Costs')))} | {md_escape(db.fmt_reqs(ec_obj.get('Requirements')))} |")
+        lines.append("")
+
+    if upgs:
+        lines.append("## 围栏升级（Enclosure Upgrades）")
+        lines.append("")
+        lines.append("| ID | 名称 | 费用 | 加成 |")
+        lines.append("|---|---|---|---|")
+        for up in upgs:
+            mods = db.fmt_bonus_dict({"Component": up.get("Bonuses") or []})
+            lines.append(f"| `{full_id(up['Id'])}` | {md_escape(display_name(up))} | {md_escape(db.fmt_costs(up.get('Costs')))} | {md_escape(mods)} |")
+        lines.append("")
     return "\n".join(lines)
 
 
-def generate_agility(db: GameDB) -> str:
+def generate_agility(db: GameDB) -> tuple[str, dict]:
     courses = list(db.objs.get("AgilityCourse", []))
     courses.sort(key=lambda r: (db.req_level(r.get("Requirements"), "Agility") or 999, display_name(r)))
+    paths_map = {full_id(p["Id"]): p for p in db.objs.get("AgilityCoursePath", [])}
+    obs_map = {full_id(o["Id"]): o for o in db.objs.get("AgilityObstacle", [])}
+    techs = db.objs.get("AgilityTechnique", [])
+
+    agility_index: dict[str, dict] = {"techniques": [], "courses": {}}
+
     lines = [
-        "# Agility（敏捷）",
+        "# Agility（敏捷 / 灵巧，含障碍 Max Hit 与捷径）",
         "",
-        f"> 实体 ID：`MelvorBase:Agility` | 赛道：{len(courses)} | 障碍：{len(db.objs.get('AgilityObstacle', []))} | 技巧：{len(db.objs.get('AgilityTechnique', []))}",
+        f"> 实体 ID：`MelvorBase:Agility` | 赛道：{len(courses)} | 路线：{len(paths_map)} | 障碍：{len(obs_map)} | 技巧：{len(techs)}",
+        "> **死亡风险警示**：敏捷障碍失败会受到 `1 ~ Damage` 点随机伤害（`Damage` 即该障碍的 **Max Hit**）。若敏捷中 HP 归零死亡，会**随机销毁一件已装备的敏捷工具带物品**（或 10% 堆叠道具）！",
+        "> 游戏自带 Auto-Eat 默认仅在 **25% Max HP**（Auto Eat 2 = 30%，Auto Eat 3 = 35%）触发。当赛道 **Max Hit ≥ Auto-Eat 阈值血量** 时，自带 Auto-Eat **无法保证存活**，规划时必须选择更安全赛道或启用调度器 `safety.proactive_eat: true`！",
         "",
         "## 技巧（Techniques）",
         "",
-        ", ".join(f"`{full_id(t['Id'])}` ({display_name(t)})" for t in db.objs.get("AgilityTechnique", [])),
-        "",
-        "## 赛道（Courses）",
-        "",
-        "| ID | 名称 | 地点 | 等级 | 路线数 | 需求 | 入场费 |",
-        "|---|---|---|---|---|---|---|",
+        "| ID | 名称 | 上限 | 难度达标加成（DifficultyMetBonuses） |",
+        "|---|---|---|---|",
     ]
-    for c in courses:
-        lvl = db.req_level(c.get("Requirements"), "Agility") or ""
-        lines.append(f"| `{full_id(c['Id'])}` | {md_escape(display_name(c))} | {short_id(c.get('Location'))} | {lvl} | {len(c.get('Paths') or [])} | {md_escape(db.fmt_reqs(c.get('Requirements'), 'Agility'))} | {md_escape(db.fmt_costs(c.get('EntryCost')))} |")
+    for t in techs:
+        tid = full_id(t["Id"])
+        bon = db.fmt_bonus_dict({"Component": t.get("DifficultyMetBonuses") or []})
+        lines.append(f"| `{tid}` | {md_escape(display_name(t))} | Lv.{t.get('LevelCap', 40)} | {md_escape(bon)} |")
+        agility_index["techniques"].append({
+            "id": tid,
+            "name": display_name(t),
+            "level_cap": int(t.get("LevelCap") or 40),
+            "bonuses": bon,
+        })
     lines.append("")
-    return "\n".join(lines)
+
+    lines.append("## 赛道与路线总览（含障碍 Max Hit）")
+    lines.append("")
+    lines.append("| 赛道 ID | 名称 | 路线 ID | 地点 | 等级 | 经验/技巧XP | 障碍数(陷阱) | **Max Hit** | 路线总伤害 | 难度范围 | 涉及技巧 | 入场费 / 需求 |")
+    lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
+
+    shortcut_rows: list[str] = []
+
+    for c in courses:
+        cid = full_id(c["Id"])
+        cname = display_name(c)
+        lvl = db.req_level(c.get("Requirements"), "Agility") or 1
+        loc = short_id(c.get("Location"))
+        reqs = db.fmt_reqs(c.get("Requirements"), "Agility")
+        entry_cost = db.fmt_costs(c.get("EntryCost"))
+        cost_req = "; ".join(filter(None, [entry_cost, reqs]))
+
+        course_paths = []
+        course_max_hit = 0
+        for pid in c.get("Paths") or []:
+            p = paths_map.get(full_id(pid))
+            if not p:
+                continue
+            obs_list = []
+            for oid in p.get("Obstacles") or []:
+                o = obs_map.get(full_id(oid))
+                if not o:
+                    continue
+                dmg = int(o.get("Damage") or 0)
+                diff = int(o.get("Difficulty") or 0)
+                tech = short_id(o.get("Technique"))
+                is_trap = bool(o.get("IsTrap"))
+                sc_cost = db.fmt_costs(o.get("ShortcutCosts"))
+                sc_req = db.fmt_reqs(o.get("ShortcutRequirements"))
+                obs_list.append({
+                    "id": full_id(o["Id"]),
+                    "name": display_name(o),
+                    "interval_ms": int(o.get("BaseInterval") or 0),
+                    "technique": o.get("Technique"),
+                    "difficulty": diff,
+                    "damage": dmg,
+                    "is_trap": is_trap,
+                    "has_shortcut": bool(o.get("ShortcutCosts")),
+                })
+                if o.get("ShortcutCosts"):
+                    shortcut_rows.append(
+                        f"| `{cid}` | `{full_id(o['Id'])}` | {md_escape(display_name(o))} | {dmg} | {md_escape(sc_cost)} | {md_escape(sc_req)} |"
+                    )
+
+            max_hit = max((o["damage"] for o in obs_list), default=0)
+            tot_dmg = sum(o["damage"] for o in obs_list)
+            course_max_hit = max(course_max_hit, max_hit)
+            diffs = [o["difficulty"] for o in obs_list]
+            diff_s = f"{min(diffs)}-{max(diffs)}" if diffs else ""
+            traps = sum(1 for o in obs_list if o["is_trap"])
+            tech_set = sorted({short_id(o["technique"]) for o in obs_list if o["technique"]})
+            xp_s = f"{p.get('BaseExperience','')}/{p.get('BaseTechniqueExperience','')}"
+            obs_cnt_s = f"{len(obs_list)}" + (f" ({traps}陷阱)" if traps else "")
+
+            lines.append(
+                f"| `{cid}` | {md_escape(cname)} | `{short_id(p['Id'])}` | {loc} | {lvl} | {xp_s} | {obs_cnt_s} | **{max_hit}** | {tot_dmg} | {diff_s} | {md_escape(', '.join(tech_set))} | {md_escape(cost_req)} |"
+            )
+            course_paths.append({
+                "id": full_id(p["Id"]),
+                "name": display_name(p),
+                "base_xp": p.get("BaseExperience") or 0,
+                "base_tech_xp": p.get("BaseTechniqueExperience") or 0,
+                "max_damage": max_hit,
+                "total_damage": tot_dmg,
+                "trap_count": traps,
+                "min_difficulty": min(diffs) if diffs else 0,
+                "max_difficulty": max(diffs) if diffs else 0,
+                "techniques": tech_set,
+                "obstacles": obs_list,
+            })
+
+        agility_index["courses"][cid] = {
+            "id": cid,
+            "name": cname,
+            "location": c.get("Location"),
+            "level": lvl,
+            "max_damage": course_max_hit,
+            "entry_cost": entry_cost,
+            "requirements": reqs,
+            "paths": course_paths,
+        }
+
+    lines.append("")
+    if shortcut_rows:
+        lines.append("## 可建造捷径障碍（Shortcuts）")
+        lines.append("")
+        lines.append("| 赛道 ID | 障碍 ID | 障碍名称 | 原伤害 | 捷径材料/费用 | 建造需求 |")
+        lines.append("|---|---|---|---|---|---|")
+        lines.extend(shortcut_rows)
+        lines.append("")
+    return "\n".join(lines), agility_index
 
 
-def generate_astrology(db: GameDB) -> str:
+def generate_astrology(db: GameDB) -> tuple[str, dict]:
     cons = list(db.objs.get("AstrologyConstellation", []))
     cons.sort(key=lambda r: (db.req_level(r.get("Requirements"), "Astrology") or 999, display_name(r)))
+    nodes_map = {full_id(n["Id"]): n for n in db.objs.get("AstrologyNode", [])}
+    item_events = db.objs.get("AstrologyItemEvent", [])
+    bonus_events = db.objs.get("AstrologyBonusesEvent", [])
+
+    astro_index: dict[str, dict] = {
+        "constellations": {},
+        "nodes": {},
+    }
+
     lines = [
-        "# Astrology（占星）",
+        "# Astrology（占星，含完整节点 ID、知识花费与加成）",
         "",
-        f"> 实体 ID：`MelvorBase:Astrology` | 星座：{len(cons)} | 节点：{len(db.objs.get('AstrologyNode', []))}",
+        f"> 实体 ID：`MelvorBase:Astrology` | 星座：{len(cons)} | 节点：{len(nodes_map)} | 物品观测事件：{len(item_events)} | 稀有天象：{len(bonus_events)}",
+        "> **节点解锁机制（经反编译源码验证）**：",
+        "> - 每个星座共有 **16 个次节点（Minor Nodes）** 与 **4 个主节点（Major Nodes）**。",
+        "> - 次节点解锁**不消耗知识值**，而是按星座累计知识（`Knowledge`）达到 `MinorNodeUnlockKnowledge[k]` 阈值获得解锁槽位（每解 1 个次节点还额外叠加 `PerMinorNodeBonuses` 如 +2% 知识获取）。",
+        "> - 每解锁 **`MinorNodesPerMajorNode`（默认 4）个次节点**，自动获得 **1 个主节点（Major Node）** 解锁名额（免费解锁任意满足等级要求的主节点）。",
+        "> - 调度器解锁操作：`op: \"astrology_unlock_node\"`, `params: { \"constellation\": \"MelvorBase:Deedree\", \"node\": \"MelvorBase:DeedreeA1\", \"major\": false }`。",
         "",
-        "| ID | 名称 | 占星等级 | 关联技能要求 | 经验 | 间隔(s) | 知识 |",
-        "|---|---|---|---|---|---|---|",
+        "## 星座总览（Constellations）",
+        "",
+        "| ID | 名称 | 占星等级 | 关联技能要求 | 经验 | 间隔(s) | 基础知识 | 次节点知识阈值（第1/2/3/4/8/12/16个） | 每解次节点加成 |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
+
+    detail_sections: list[str] = []
+
     for c in cons:
-        lvl = db.req_level(c.get("Requirements"), "Astrology") or ""
+        cid = full_id(c["Id"])
+        cname = display_name(c)
+        lvl = db.req_level(c.get("Requirements"), "Astrology") or 1
         sec = db.fmt_reqs(c.get("SecondaryRequirements"))
         iv = round((c.get("BaseInterval") or 0) / 1000, 2)
-        lines.append(f"| `{full_id(c['Id'])}` | {md_escape(display_name(c))} | {lvl} | {md_escape(sec)} | {c.get('BaseExperience','')} | {iv} | {c.get('BaseKnowledge','')} |")
+        base_k = c.get("BaseKnowledge", 1)
+        kn_curve = [int(x) for x in (c.get("MinorNodeUnlockKnowledge") or [])]
+        per_major = int(c.get("MinorNodesPerMajorNode") or 4)
+        per_minor_bon = db.fmt_bonus_dict(c.get("PerMinorNodeBonuses"))
+        sample_idxs = [0, 1, 2, 3, 7, 11, 15]
+        curve_s = " / ".join(f"{kn_curve[i]:,}" for i in sample_idxs if i < len(kn_curve))
+
+        lines.append(
+            f"| `{cid}` | {md_escape(cname)} | {lvl} | {md_escape(sec)} | {c.get('BaseExperience','')} | {iv} | {base_k} | {curve_s} | {md_escape(per_minor_bon)} |"
+        )
+
+        minor_objs = []
+        major_objs = []
+
+        sec_lines = [
+            f"### `{cid}` — {cname}（Lv.{lvl}，关联：{', '.join(short_id(e) for e in (c.get('Entities') or []))}）",
+            "",
+            f"- **次节点累计知识阈值（1–16）**：`{', '.join(f'#{i+1}:{v:,}' for i, v in enumerate(kn_curve))}`",
+            f"- **主节点解锁规则**：每解锁 **{per_major}** 个次节点可免费解锁 1 个主节点（共 {len(c.get('MajorNodes') or [])} 个主节点）。",
+            "",
+            "| 节点 ID | 类型 | 名称 | 解锁需求 | 加成效果 | 说明 |",
+            "|---|---|---|---|---|---|",
+        ]
+
+        for ntype_label, key, out_list in (("Minor", "MinorNodes", minor_objs), ("Major", "MajorNodes", major_objs)):
+            for nid_raw in c.get(key) or []:
+                nid = full_id(nid_raw)
+                n = nodes_map.get(nid)
+                if not n:
+                    continue
+                n_name = display_name(n)
+                n_reqs = db.fmt_reqs(n.get("UnlockRequirements"))
+                n_bon = db.fmt_bonus_dict(n.get("Bonuses"))
+                n_desc = strip_bbcode(n.get("Description"))
+                sec_lines.append(
+                    f"| `{nid}` | **{ntype_label}** | {md_escape(n_name)} | {md_escape(n_reqs)} | {md_escape(n_bon)} | {md_escape(n_desc)} |"
+                )
+                node_rec = {
+                    "id": nid,
+                    "constellation": cid,
+                    "constellation_name": cname,
+                    "name": n_name,
+                    "node_type": ntype_label,
+                    "major": ntype_label == "Major",
+                    "unlock_requirements": n_reqs,
+                    "bonuses": n_bon,
+                    "description": n_desc,
+                }
+                out_list.append(node_rec)
+                astro_index["nodes"][nid] = node_rec
+
+        sec_lines.append("")
+        detail_sections.append("\n".join(sec_lines))
+
+        astro_index["constellations"][cid] = {
+            "id": cid,
+            "name": cname,
+            "level": lvl,
+            "secondary_requirements": sec,
+            "entities": c.get("Entities") or [],
+            "base_xp": c.get("BaseExperience") or 0,
+            "base_interval_ms": c.get("BaseInterval") or 3000,
+            "base_knowledge": base_k,
+            "minor_node_unlock_knowledge": kn_curve,
+            "minor_nodes_per_major_node": per_major,
+            "per_minor_node_bonuses": per_minor_bon,
+            "minor_nodes": minor_objs,
+            "major_nodes": major_objs,
+        }
+
     lines.append("")
-    return "\n".join(lines)
+    if item_events or bonus_events:
+        lines.append("## 占星特殊事件与稀有天象（Astrology Events）")
+        lines.append("")
+        lines.append("| ID | 名称 | 类型 | 基础概率 | 奖励 / 加成 | 需求 |")
+        lines.append("|---|---|---|---|---|---|")
+        for ev in item_events:
+            rew = f"{ev.get('BaseQuantity',0)} (+{ev.get('LevelScalingQuantity',0)}/lv)× {db.item_name(ev.get('Item'))}"
+            lines.append(f"| `{full_id(ev['Id'])}` | {md_escape(display_name(ev))} | ItemEvent | {round(float(ev.get('Chance') or 0)*100, 4):g}% | {md_escape(rew)} | {md_escape(db.fmt_reqs(ev.get('Requirements')))} |")
+        for ev in bonus_events:
+            bon = db.fmt_bonus_dict(ev.get("Bonuses"))
+            lines.append(f"| `{full_id(ev['Id'])}` | {md_escape(display_name(ev))} | RareEvent | {round(float(ev.get('Chance') or 0)*100, 4):g}% | {md_escape(bon)} | {md_escape(db.fmt_reqs(ev.get('Requirements')))} |")
+        lines.append("")
+
+    lines.append("## 各星座节点明细（全部 12 星座 × 20 节点）")
+    lines.append("")
+    lines.extend(detail_sections)
+    return "\n".join(lines), astro_index
 
 
 def generate_combat(db: GameDB) -> str:
@@ -757,40 +1400,56 @@ def generate_combat(db: GameDB) -> str:
     dungeons = db.objs.get("Dungeon", [])
     enemies = db.objs.get("Enemy", [])
     spells = db.objs.get("MagicSpell", [])
+    imbuements = db.objs.get("Imbuement", [])
     prayers = db.objs.get("Prayer", [])
     slayers = db.objs.get("SlayerMaster", [])
+    passives = db.objs.get("CombatPassive", [])
+    triangles = db.objs.get("CombatTriangleBonus", [])
+    elem_bonuses = db.objs.get("ElementalBonus", [])
 
     lines = [
         "# Combat / Magic / Prayer / Slayer（战斗体系）",
         "",
-        f"> 实体 ID：`MelvorBase:Combat` | 区域：{len(areas)} | 地下城：{len(dungeons)} | 敌人：{len(enemies)} | 法术：{len(spells)} | 祷告：{len(prayers)} | 屠魔大师：{len(slayers)}",
+        f"> 实体 ID：`MelvorBase:Combat` | 区域：{len(areas)} | 地下城：{len(dungeons)} | 敌人：{len(enemies)} | 法术：{len(spells)} | 附魔：{len(imbuements)} | 祷告：{len(prayers)} | 被动：{len(passives)} | 屠魔大师：{len(slayers)}",
         "",
-        "## 战斗区域（Combat Areas）",
+        "## 战斗三角与元素克制（Combat Triangle & Elemental Bonuses）",
         "",
-        "| ID | 名称 | 分类 | 难度 | 敌人列表 | 解锁要求 |",
-        "|---|---|---|---|---|---|",
+        "| 关系 | 类型 | 加成 |",
+        "|---|---|---|",
     ]
+    for tb in triangles:
+        lines.append(f"| {md_escape(display_name(tb))} | Triangle | {md_escape(db.fmt_bonus_dict(tb.get('Bonuses')))} |")
+    for eb in elem_bonuses:
+        lines.append(f"| {md_escape(display_name(eb))} | Element | {md_escape(db.fmt_bonus_dict(eb.get('Bonuses')))} |")
+    lines.append("")
+
+    lines.append("## 战斗区域（Combat Areas）")
+    lines.append("")
+    lines.append("| ID | 名称 | 分类 | 难度 | 黑暗度 | 敌人列表 | 解锁要求 |")
+    lines.append("|---|---|---|---|---|---|---|")
     for a in areas:
         en_names = ", ".join(f"{db.enemy_name(e)} (`{short_id(e)}`)" for e in (a.get("Enemies") or []))
-        lines.append(f"| `{full_id(a['Id'])}` | {md_escape(display_name(a))} | {short_id(a.get('Category'))} | {short_id(a.get('Difficulty'))} | {md_escape(en_names)} | {md_escape(db.fmt_reqs(a.get('UnlockRequirements')))} |")
+        dark = a.get("Darkness") or 0
+        lines.append(f"| `{full_id(a['Id'])}` | {md_escape(display_name(a))} | {short_id(a.get('Category'))} | {short_id(a.get('Difficulty'))} | {dark or ''} | {md_escape(en_names)} | {md_escape(db.fmt_reqs(a.get('UnlockRequirements')))} |")
     lines.append("")
 
     lines.append("## 地下城（Dungeons）")
     lines.append("")
-    lines.append("| ID | 名称 | 难度 | 解锁要求 | 通关奖励 |")
-    lines.append("|---|---|---|---|---|")
+    lines.append("| ID | 名称 | 难度 | 黑暗度 | 解锁要求 | 通关奖励 |")
+    lines.append("|---|---|---|---|---|---|")
     for d in dungeons:
         rew = d.get("Rewards") or {}
         fixed = db.fmt_item_list(rew.get("FixedItems"))
         cur = db.fmt_costs({"Currencies": rew.get("FixedCurrencies") or []})
         rew_s = ", ".join(filter(None, [fixed, cur]))
-        lines.append(f"| `{full_id(d['Id'])}` | {md_escape(display_name(d))} | {short_id(d.get('Difficulty'))} | {md_escape(db.fmt_reqs(d.get('UnlockRequirements')))} | {md_escape(rew_s)} |")
+        dark = d.get("Darkness") or 0
+        lines.append(f"| `{full_id(d['Id'])}` | {md_escape(display_name(d))} | {short_id(d.get('Difficulty'))} | {dark or ''} | {md_escape(db.fmt_reqs(d.get('UnlockRequirements')))} | {md_escape(rew_s)} |")
     lines.append("")
 
     lines.append("## 敌人与掉落表（Enemies，按 HP 等级排序）")
     lines.append("")
-    lines.append("| ID | 名称 | HP/Atk/Str/Def/Rng/Mag | 攻速(s) | 必掉 | 概率掉落表 |")
-    lines.append("|---|---|---|---|---|---|")
+    lines.append("| ID | 名称 | 元素/架势 | HP/Atk/Str/Def/Rng/Mag | 攻速(s) | 被动 | 必掉 | 概率掉落表 |")
+    lines.append("|---|---|---|---|---|---|---|---|")
 
     def enemy_lvls(e: dict) -> dict[str, int]:
         return {short_id(x.get("Key")): int(x.get("Value", 1)) for x in (e.get("Levels") or [])}
@@ -798,6 +1457,10 @@ def generate_combat(db: GameDB) -> str:
     for e in sorted(enemies, key=lambda x: (enemy_lvls(x).get("Hitpoints", 1), display_name(x))):
         lv = enemy_lvls(e)
         lv_s = f"{lv.get('Hitpoints',1)}/{lv.get('Attack',1)}/{lv.get('Strength',1)}/{lv.get('Defence',1)}/{lv.get('Ranged',1)}/{lv.get('Magic',1)}"
+        elem = short_id(e.get("Element"))
+        stances = "/".join(short_id(s.get("Stance")) for s in (e.get("Stances") or [])[:2])
+        el_st = f"{elem} / {stances}" if stances else elem
+        pass_s = ", ".join(short_id(p) for p in (e.get("Passives") or []))
         atk_iv = ""
         for st in ((e.get("Stats") or {}).get("Stats") or []):
             if short_id(st.get("Stat")) == "AttackInterval":
@@ -811,26 +1474,51 @@ def generate_combat(db: GameDB) -> str:
             if len(t.get("Table") or []) > 5:
                 its += "…"
             tbls.append(f"{ch:g}%:[{its}]")
-        lines.append(f"| `{full_id(e['Id'])}` | {md_escape(display_name(e))} | {lv_s} | {atk_iv} | {md_escape(fixed)} | {md_escape('; '.join(tbls))} |")
+        lines.append(f"| `{full_id(e['Id'])}` | {md_escape(display_name(e))} | {md_escape(el_st)} | {lv_s} | {atk_iv} | {md_escape(pass_s)} | {md_escape(fixed)} | {md_escape('; '.join(tbls))} |")
     lines.append("")
 
     lines.append("## 法术（Magic Spells）")
     lines.append("")
-    lines.append("| ID | 名称 | 法术书 | 元素 | 等级 | 符文消耗 |")
-    lines.append("|---|---|---|---|---|---|")
+    lines.append("| ID | 名称 | 法术书 | 元素 | 等级 | 符文消耗 | 效果/属性 |")
+    lines.append("|---|---|---|---|---|---|---|")
     for sp in sorted(spells, key=lambda x: (db.req_level(x.get("UnlockRequirements"), "Magic") or 999, display_name(x))):
         lvl = db.req_level(sp.get("UnlockRequirements"), "Magic") or ""
         runes = db.fmt_item_list(sp.get("RuneCosts"))
-        lines.append(f"| `{full_id(sp['Id'])}` | {md_escape(display_name(sp))} | {short_id(sp.get('Book'))} | {short_id(sp.get('Element'))} | {lvl} | {md_escape(runes)} |")
+        st_parts = [f"{short_id(s.get('Stat'))}:{s.get('Value')}" for s in ((sp.get("Stats") or {}).get("Stats") or [])]
+        eff_s = "; ".join(filter(None, [", ".join(st_parts), db.fmt_bonus_dict(sp.get("Bonuses"))]))
+        lines.append(f"| `{full_id(sp['Id'])}` | {md_escape(display_name(sp))} | {short_id(sp.get('Book'))} | {short_id(sp.get('Element'))} | {lvl} | {md_escape(runes)} | {md_escape(eff_s)} |")
     lines.append("")
+
+    if imbuements:
+        lines.append("## 魔法附魔（Imbuements）")
+        lines.append("")
+        lines.append("| ID | 名称 | 元素 | 等级 | 符文消耗 | 附魔效果 |")
+        lines.append("|---|---|---|---|---|---|")
+        for imb in sorted(imbuements, key=lambda x: (db.req_level(x.get("UnlockRequirements"), "Magic") or 999, display_name(x))):
+            lvl = db.req_level(imb.get("UnlockRequirements"), "Magic") or ""
+            runes = db.fmt_item_list(imb.get("RuneCosts"))
+            eff = db.fmt_bonus_dict(imb.get("Bonuses"))
+            lines.append(f"| `{full_id(imb['Id'])}` | {md_escape(display_name(imb))} | {short_id(imb.get('Element'))} | {lvl} | {md_escape(runes)} | {md_escape(eff)} |")
+        lines.append("")
 
     lines.append("## 祷告（Prayers）")
     lines.append("")
-    lines.append("| ID | 名称 | 槽位 | 需求 |")
-    lines.append("|---|---|---|---|")
+    lines.append("| ID | 名称 | 槽位 | 消耗 | 需求 | 加成 |")
+    lines.append("|---|---|---|---|---|---|")
     for pr in sorted(prayers, key=lambda x: (db.req_level(x.get("UnlockRequirements") or x.get("Requirements"), "Prayer") or 999, display_name(x))):
-        lines.append(f"| `{full_id(pr['Id'])}` | {md_escape(display_name(pr))} | {short_id(pr.get('FitsInSlot'))} | {md_escape(db.fmt_reqs(pr.get('UnlockRequirements') or pr.get('Requirements')))} |")
+        pcost = pr.get("Cost") or {}
+        pc_s = f"{pcost.get('Quantity',0)} {short_id(pcost.get('Currency'))}" if pcost else ""
+        lines.append(f"| `{full_id(pr['Id'])}` | {md_escape(display_name(pr))} | {short_id(pr.get('FitsInSlot'))} | {md_escape(pc_s)} | {md_escape(db.fmt_reqs(pr.get('UnlockRequirements') or pr.get('Requirements')))} | {md_escape(db.fmt_bonus_dict(pr.get('Bonuses')))} |")
     lines.append("")
+
+    if passives:
+        lines.append("## 战斗被动（Combat Passives）")
+        lines.append("")
+        lines.append("| ID | 名称 | 效果 |")
+        lines.append("|---|---|---|")
+        for pv in passives:
+            lines.append(f"| `{full_id(pv['Id'])}` | {md_escape(display_name(pv))} | {md_escape(db.fmt_bonus_dict(pv.get('Modifiers')))} |")
+        lines.append("")
 
     lines.append("## 屠魔大师（Slayer Masters）")
     lines.append("")
@@ -961,6 +1649,26 @@ def generate_upgrades_and_misc(db: GameDB) -> str:
             mods = db.fmt_bonus_dict(b.get("Modifiers") or (b.get("Rewards") or {}).get("Bonuses"))
             lines.append(f"| `{full_id(b['Id'])}` | {md_escape(display_name(b))} | {md_escape(db.fmt_reqs(b.get('Requirements')))} | {md_escape(mods or strip_bbcode(b.get('CustomDescription')))} |")
         lines.append("")
+
+    tb_slots_map = {full_id(s["Id"]): s for s in db.objs.get("ToolbeltSlot", [])}
+    if tb_slots_map:
+        lines.append("## 工具带槽位（Toolbelt Slots，按技能实体分组）")
+        lines.append("")
+        lines.append("> `equip_tool` / `unequip_tool` 可显式传入以下精确 `slot` ID（如 `MelvorBase:FishingHelmet`）。")
+        lines.append("")
+        lines.append("| 技能实体 | 槽位 ID | 名称 | 适配类型 (FitsType) | 解锁需求 |")
+        lines.append("|---|---|---|---|---|")
+        for eid in sorted(db.ec.keys()):
+            refs = db.ec[eid].get("ToolbeltSlots") or []
+            for ref in refs:
+                sid = full_id(ref["Id"] if isinstance(ref, dict) else ref)
+                sobj = tb_slots_map.get(sid)
+                if not sobj:
+                    continue
+                lines.append(
+                    f"| `{eid}` | `{sid}` | {md_escape(display_name(sobj))} | `{short_id(sobj.get('FitsType'))}` | {md_escape(db.fmt_reqs(sobj.get('UnlockRequirements')))} |"
+                )
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -1064,37 +1772,127 @@ def generate_mastery_guild(db: GameDB) -> tuple[str, dict]:
             desc_parts = []
             max_prog = 0
             goal_type = ""
+            goal_id = ""
             target_id = ""
+            target_desc = ""
+            conditions_list: list[dict] = []
+            extra_fields: dict = {}
+            cond_meta: dict | None = None
+
             if goal:
                 desc_parts.append(db.fmt_goal(goal))
                 goal_type = short_id(goal.get("Type"))
                 gd = goal.get("Data") or {}
+                goal_id = str(gd.get("Id") or "")
                 max_prog = gd.get("MaxProgress") or 0
-                target_id = gd.get("Recipe") or gd.get("Item") or gd.get("Enemy") or gd.get("Course") or gd.get("Animal") or ""
+                conditions_list, cond_texts, cond_flat = db.parse_goal_conditions(gd.get("Conditions"))
+                extra_fields.update(cond_flat)
+                if gd.get("PlayerCombatStyle") and "combat_style" not in extra_fields:
+                    extra_fields["combat_style"] = short_id(gd.get("PlayerCombatStyle"))
+                if gd.get("PlayerStance") and "stance" not in extra_fields:
+                    extra_fields["stance"] = short_id(gd.get("PlayerStance"))
+                if gd.get("Subcategory"):
+                    extra_fields["subcategory"] = gd["Subcategory"]
+                if gd.get("Category"):
+                    extra_fields["category"] = gd["Category"]
+                if gd.get("Location"):
+                    extra_fields["location"] = gd["Location"]
+
+                target_id = (
+                    gd.get("Recipe")
+                    or gd.get("Enemy")
+                    or gd.get("Item")
+                    or gd.get("Subcategory")
+                    or gd.get("Category")
+                    or gd.get("GoalCategory")
+                    or gd.get("PotionGroup")
+                    or gd.get("Species")
+                    or gd.get("Animal")
+                    or gd.get("Location")
+                    or gd.get("Course")
+                    or gd.get("Dungeon")
+                    or gd.get("CombatEffect")
+                    or gd.get("Effect")
+                    or gd.get("Currency")
+                    or ""
+                )
+                if target_id:
+                    if gd.get("Enemy"):
+                        target_desc = db.enemy_name(target_id)
+                    elif gd.get("Item"):
+                        target_desc = db.item_name(target_id)
+                    else:
+                        target_desc = short_id(target_id)
+                elif cond_texts:
+                    target_desc = "；".join(cond_texts)
+
             if cond:
                 desc_parts.append("条件:" + db.fmt_req(cond))
+                ctype = short_id(cond.get("Type"))
+                cd = cond.get("Data") or {}
                 if not goal_type:
-                    goal_type = "Cond:" + short_id(cond.get("Type"))
+                    goal_type = "Cond:" + ctype
+                cond_target = (
+                    cd.get("Item")
+                    or cd.get("Constellation")
+                    or cd.get("Course")
+                    or cd.get("Animal")
+                    or cd.get("Species")
+                    or cd.get("Event")
+                    or cd.get("Master")
+                    or cd.get("Pet")
+                    or cd.get("Technique")
+                    or cd.get("Statistic")
+                    or ""
+                )
+                if not target_id and cond_target:
+                    target_id = cond_target
+                if not target_desc:
+                    target_desc = db.fmt_req(cond)
+                cond_meta = {
+                    "type": ctype,
+                    **{k: v for k, v in cd.items() if k not in ("IsOr", "Component")},
+                }
+
             if trig:
-                desc_parts.append("触发:" + short_id(trig.get("Type")))
+                tdesc, t_tid, t_tdesc = db.fmt_trigger_goal(trig)
+                desc_parts.append(tdesc)
                 if not goal_type:
                     goal_type = "Trig:" + short_id(trig.get("Type"))
+                if not target_id and t_tid:
+                    target_id = t_tid
+                if not target_desc and t_tdesc:
+                    target_desc = t_tdesc
+
             cust = strip_bbcode(t.get("CustomDescription"))
             if cust and cust != "This is a custom description for a custom task":
                 desc_parts.append(cust)
-            task_objs.append({
+
+            task_rec: dict = {
                 "id": tid,
                 "category": short_id(cat_id),
                 "category_order": cat_rank.get(cat_id, 99),
                 "points": pts,
                 "goal_type": goal_type,
                 "target": target_id,
+                "target_description": target_desc or (short_id(target_id) if target_id else ""),
                 "max_progress": max_prog,
                 "has_goal": goal is not None,
                 "has_condition": cond is not None,
                 "has_trigger": trig is not None,
                 "description": " | ".join(desc_parts) or tid,
-            })
+            }
+            if goal_id:
+                task_rec["goal_id"] = goal_id
+            if t.get("LinkedTask"):
+                task_rec["linked_task"] = full_id(t["LinkedTask"])
+            if conditions_list:
+                task_rec["conditions"] = conditions_list
+            if extra_fields:
+                task_rec.update(extra_fields)
+            if cond_meta:
+                task_rec["condition_meta"] = cond_meta
+            task_objs.append(task_rec)
 
         task_objs.sort(key=lambda x: (x["category_order"], x["max_progress"] if isinstance(x["max_progress"], (int, float)) else 0, x["id"]))
 
@@ -1168,7 +1966,7 @@ def generate_interlinks(db: GameDB) -> tuple[str, int]:
                         producers[p["Item"]].add(sname)
             if isinstance(r.get("Product"), dict) and r["Product"].get("Item"):
                 producers[r["Product"]["Item"]].add(sname)
-            for lk in ("CommonLoot", "RareLoot", "UniqueLoot"):
+            for lk in ("CommonDropTable", "RareDropTable", "CompletionDropTable", "CommonLoot", "RareLoot", "UniqueLoot"):
                 for p in r.get(lk) or []:
                     if isinstance(p, dict) and p.get("Item"):
                         producers[p["Item"]].add(sname)
@@ -1352,7 +2150,14 @@ def main() -> int:
     (DATA_DIR / "mastery_index.json").write_text(json.dumps(mastery_idx, ensure_ascii=False), encoding="utf-8")
     print(f"mastery.md ({len(mastery_idx['skills'])} skills, {sum(s['total_tasks'] for s in mastery_idx['skills'].values())} tasks)")
 
-    # 2. Skills
+    # 2. Skills (plus structured indices for Agility & Astrology)
+    agility_md, agility_idx = generate_agility(db)
+    astrology_md, astrology_idx = generate_astrology(db)
+    (DATA_DIR / "agility_index.json").write_text(json.dumps(agility_idx, ensure_ascii=False), encoding="utf-8")
+    (DATA_DIR / "astrology_index.json").write_text(json.dumps(astrology_idx, ensure_ascii=False), encoding="utf-8")
+    print(f"data/agility_index.json ({len(agility_idx['courses'])} courses)")
+    print(f"data/astrology_index.json ({len(astrology_idx['constellations'])} constellations, {len(astrology_idx['nodes'])} nodes)")
+
     generated_skills: dict[str, str] = {
         "mining": generate_mining(db),
         "woodcutting": generate_woodcutting(db),
@@ -1369,8 +2174,8 @@ def main() -> int:
         "firemaking": generate_artisan_skill(db, "MelvorBase:Firemaking", "Firemaking", "FiremakingRecipe"),
         "farming": generate_farming(db),
         "ranching": generate_ranching(db),
-        "agility": generate_agility(db),
-        "astrology": generate_astrology(db),
+        "agility": agility_md,
+        "astrology": astrology_md,
         "combat": generate_combat(db),
         "shop": generate_shop(db),
         "upgrades": generate_upgrades_and_misc(db),

@@ -106,14 +106,14 @@
 - **前置条件**：Quest:The Ivory Athenaeum(MQ12)
 - **提示/推荐要求**：Must be able to defeat a Combat Level 55 Enemy multiple times; Hunting Lv.40; Beastcrafting Lv.45; Herblore Lv.45; Firemaking Lv.55
 - **奖励**：120,000 Gold Pieces, 100× Reinforced Snare, 100× Reinforced Small Bird Catcher
-  - **Step 0** (`0`): 狩猎捕获 1× YellowtailBird | 通过 Hunting 获取 1× Dreamleaf | 通过 Beastcrafting 获取 3× Ground Dreamleaf | 通过 Herblore 获取 1× Seer's Incense → 生火燃烧 1× SeersIncense *(说明: I doubt Talm will let us take his equipment after this. The recipe won't do us any good afterwards.)*
+  - **Step 0** (`0`): 狩猎捕获 1× Dreamtail | 通过 Hunting 获取 1× Dreamleaf | 通过 Beastcrafting 获取 3× Ground Dreamleaf | 通过 Herblore 获取 1× Seer's Incense → 生火燃烧 1× SeersIncense *(说明: I doubt Talm will let us take his equipment after this. The recipe won't do us any good afterwards.)*
   - **Step 1** (`1`): 击杀 3× Soulsmith Novice | 击杀 3× Soulsmith Whelp *(说明: We can take them.)*
 
 ### `MelvorBase:MQ14` — Starlit Sky / 星光满天
 - **前置条件**：Quest:Unfortunate Teller(MQ13)
-- **提示/推荐要求**：Must be able to defeat a Combat Level 55 Enemy multiple times; AgilityTech:Climbing Lv.20; AgilityTech:Jumping Lv.20; AgilityTech:Evading Lv.20; Astrology Lv.55
+- **提示/推荐要求**：Must be able to defeat a Combat Level 55 Enemy multiple times; 敏捷技巧 Climbing Lv.20; 敏捷技巧 Jumping Lv.20; 敏捷技巧 Evading Lv.20; Astrology Lv.55
 - **奖励**：130,000 Gold Pieces, 500× Stardust, 100× Cherry Pie
-  - **Step 0** (`0`): 条件:AgilityTech:Climbing Lv.20 | 条件:AgilityTech:Jumping Lv.20 | 条件:AgilityTech:Evading Lv.20 *(说明: I need to improve my techniques.)*
+  - **Step 0** (`0`): 条件:敏捷技巧 Climbing Lv.20 | 条件:敏捷技巧 Jumping Lv.20 | 条件:敏捷技巧 Evading Lv.20 *(说明: I need to improve my techniques.)*
   - **Step 1** (`1`): 击杀 6× Soulsmith Novice | 击杀 6× Soulsmith Whelp *(说明: Not these again...)*
   - **Step 2** (`2`): 占星观测 1× MQ14Ceedyr | 占星观测 1× MQ14Iridan | 占星观测 1× MQ14Syllia *(说明: What does Era wish for us to see?)*
 
@@ -134,9 +134,9 @@
 
 ### `MelvorBase:MQ17` — The Sunken Tower / 沉没之塔
 - **前置条件**：Quest:Ship Shape(MQ16)
-- **提示/推荐要求**：Must be able to defeat a Combat Level 67 Enemy multiple times; Must be able to defeat a Combat Level 69 Pinnacle Boss; AstrologyMajorNodes≥2; Herblore Lv.69; Agility Lv.60; Woodcutting Lv.69; Fishing Lv.69
+- **提示/推荐要求**：Must be able to defeat a Combat Level 67 Enemy multiple times; Must be able to defeat a Combat Level 69 Pinnacle Boss; 占星 Syllia 解锁主节点 ≥ 2; Herblore Lv.69; Agility Lv.60; Woodcutting Lv.69; Fishing Lv.69
 - **奖励**：300,000 Gold Pieces, 2000× Stardust, 500× Dawnsteel Bar, 400× Lasagna, 100× Sporlyle Herb Seed, 2000× Dawnsteel Arrows, 4000× Decay Rune
-  - **Step 0** (`0`): 条件:AstrologyMajorNodes≥2 *(说明: Astrology (Following stars through rocks))*
+  - **Step 0** (`0`): 条件:占星 Syllia 解锁主节点 ≥ 2 *(说明: Astrology (Following stars through rocks))*
   - **Step 1** (`1`): 击杀 10× Melee Amalgamation | 击杀 10× Ranged Amalgamation | 击杀 10× Magic Amalgamation *(说明: I think we're doing them a favor.)*
   - **Step 2** (`2`): 通过 Herblore 获取 1× Potion of Rebirth *(说明: This feels... right.)*
   - **Step 3** (`3`): 敏捷完成 1× FleshboundPassage → 敏捷完成 1× SinewChasm *(说明: This is going to be extremely dangerous.)*

@@ -978,7 +978,7 @@
           {
             "id": "0",
             "goals": [
-              "狩猎捕获 1× YellowtailBird",
+              "狩猎捕获 1× Dreamtail",
               "通过 Hunting 获取 1× Dreamleaf",
               "通过 Beastcrafting 获取 3× Ground Dreamleaf",
               "通过 Herblore 获取 1× Seer's Incense"
@@ -1037,9 +1037,9 @@
             "id": "0",
             "goals": [],
             "condition_goals": [
-              "AgilityTech:Climbing Lv.20",
-              "AgilityTech:Jumping Lv.20",
-              "AgilityTech:Evading Lv.20"
+              "敏捷技巧 Climbing Lv.20",
+              "敏捷技巧 Jumping Lv.20",
+              "敏捷技巧 Evading Lv.20"
             ],
             "costs_items": [],
             "costs_currencies": []
@@ -1267,7 +1267,7 @@
             "id": "0",
             "goals": [],
             "condition_goals": [
-              "AstrologyMajorNodes≥2"
+              "占星 Syllia 解锁主节点 ≥ 2"
             ],
             "costs_items": [],
             "costs_currencies": []

@@ -1160,11 +1160,15 @@ namespace Melvor2Bridge
                     if (c.GetType().Name == "ToolbeltCapability") { tbCap = c; break; }
                 }
             }
-            var slotTypeId = Bridge.Prop(Bridge.Prop(tbCap, "Type") ?? Bridge.Prop(tbCap, "SlotType"), "Id")?.ToString();
+            var slotTypeId = Bridge.Prop(
+                Bridge.Prop(tbCap, "FitsInSlot") ?? Bridge.Prop(tbCap, "Type") ?? Bridge.Prop(tbCap, "SlotType"),
+                "Id")?.ToString();
             foreach (var activeSlot in Bridge.EnumerateDictionaryValues(Bridge.Prop(toolbeltComp, "ActiveSlots") ?? Bridge.Field(toolbeltComp, "_activeSlots")))
             {
                 var slot = Bridge.Prop(activeSlot, "Slot");
-                var stId = Bridge.Prop(Bridge.Prop(slot, "Type") ?? Bridge.Prop(slot, "SlotType"), "Id")?.ToString();
+                var stId = Bridge.Prop(
+                    Bridge.Prop(slot, "FitsType") ?? Bridge.Prop(slot, "Type") ?? Bridge.Prop(slot, "SlotType"),
+                    "Id")?.ToString();
                 if (slotTypeId != null && string.Equals(stId, slotTypeId, StringComparison.OrdinalIgnoreCase))
                     return slot;
             }

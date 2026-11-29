@@ -188,9 +188,18 @@ namespace Melvor2Bridge
                     CheckMethod(report, "Combat.Areas.SelectEnemy", areas, "SelectEnemy", fatal: false);
                     CheckMethod(report, "Combat.Areas.SelectDungeon", areas, "SelectDungeon", fatal: false);
                     CheckProp(report, "Combat.Player.GlobalHealth", player, "GlobalHealth", fatal: false);
+                    var gHealth = Bridge.Prop(player, "GlobalHealth");
+                    CheckEvent(report, "Combat.Player.GlobalHealth.SelfCurrentChanged", gHealth, "SelfCurrentChanged", fatal: false);
                     CheckEvent(report, "Combat.Enemy.Killed", enemy, "Killed", fatal: false);
                     CheckMethod(report, "Combat.Food.SelectFood", food, "SelectFood", fatal: false);
+                    CheckMethod(report, "Combat.Food.ManualEat", food, "ManualEat", fatal: false);
                     CheckProp(report, "Combat.Action.IsStarted", ca, "IsStarted", fatal: false);
+                });
+
+                CheckSubsystem(report, "Astrology", () =>
+                {
+                    var astro = Bridge.FindComponent(game, "MelvorBase:Astrology", "Action");
+                    CheckProp(report, "Astrology.Action.ActiveConstellations", astro, "ActiveConstellations", fatal: false);
                 });
 
                 CheckSubsystem(report, "EventBus", () =>

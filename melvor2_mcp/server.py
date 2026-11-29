@@ -28,7 +28,10 @@ from fastmcp import FastMCP
 from .plan_validator import (
     KNOWLEDGE_DIR,
     KNOWN_OPS,
+    compute_auto_eat_info,
+    compute_offline_astrology,
     compute_offline_mastery,
+    load_astrology_index,
     load_mastery_index,
     load_quests_index,
     search_knowledge_data,
@@ -279,15 +282,65 @@ def get_equipment_and_setup() -> str:
     return json.dumps(
         {
             "combat": save.combat_setup(),
+            "player_hp": save.player_combat_state(),
+            "auto_eat": compute_auto_eat_info(save),
             "toolbelts": save.toolbelts(),
             "slayer": save.slayer_tasks(),
             "bonfire": save.bonfire(),
             "agility_techniques": save.agility_techniques(),
+            "astrology_summary": compute_offline_astrology(save)["summary"],
             "pets_unlocked_count": len(unlocked_pets),
             "pets_unlocked": unlocked_pets,
             "shop_purchased_count": len(shop),
             "shop_purchased": shop,
         },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+
+@mcp.tool()
+def get_astrology(constellation: str | None = None) -> str:
+    """Inspect Astrology constellations, accumulated Knowledge, unlocked Minor/Major
+    node IDs, available free node unlock slots, and next minor-node Knowledge thresholds
+    (live from bridge when running, or offline from the save file!).
+
+    constellation: optional constellation name or ID (e.g. 'Deedree', 'Terra', 'Ameria').
+                   When provided, returns the full list of 16 Minor + 4 Major node IDs,
+                   unlock requirements, bonuses, and unlocked status!"""
+    if _bridge_available():
+        qs = f"?constellation={urllib.parse.quote(constellation)}" if constellation else ""
+        raw = _bridge_call("/astrology" + qs)
+        if "unknown path" not in raw and '"error"' not in raw[:60]:
+            try:
+                live = json.loads(raw)
+                idx = load_astrology_index().get("constellations", {})
+                for c in live.get("constellations") or []:
+                    meta = idx.get(c.get("id", ""), {})
+                    if not meta:
+                        continue
+                    c.setdefault("level", meta.get("level"))
+                    c.setdefault("secondary_requirements", meta.get("secondary_requirements", ""))
+                    c.setdefault("minor_node_unlock_knowledge", meta.get("minor_node_unlock_knowledge"))
+                    c.setdefault("per_minor_node_bonuses", meta.get("per_minor_node_bonuses"))
+                    if constellation:
+                        un_min = set(c.get("unlocked_minor_nodes") or [])
+                        un_maj = set(c.get("unlocked_major_nodes") or [])
+                        c["minor_nodes"] = [
+                            {**n, "unlocked": n["id"] in un_min}
+                            for n in meta.get("minor_nodes") or []
+                        ]
+                        c["major_nodes"] = [
+                            {**n, "unlocked": n["id"] in un_maj}
+                            for n in meta.get("major_nodes") or []
+                        ]
+                return json.dumps(live, ensure_ascii=False, indent=2)
+            except Exception:
+                pass
+
+    save, _, _ = _get_save()
+    return json.dumps(
+        compute_offline_astrology(save, constellation_filter=constellation),
         ensure_ascii=False,
         indent=2,
     )
@@ -337,12 +390,32 @@ def get_mastery_tasks(
                         cat = (t.get("category") or tmeta.get("category") or "").split(":")[-1]
                         if cat_ord.get(cat.lower(), 99) > max_ord:
                             continue
-                        filtered.append({
+                        merged = {
                             **t,
                             "category": cat,
                             "points": tmeta.get("points", t.get("points")),
+                            "goal_type": tmeta.get("goal_type", t.get("goal_type", "")),
+                            "target": tmeta.get("target", ""),
+                            "target_description": tmeta.get("target_description", ""),
                             "description": tmeta.get("description", t.get("id")),
-                        })
+                        }
+                        for extra_k in (
+                            "conditions",
+                            "enemy_combat_level_min",
+                            "enemy_combat_level_max",
+                            "combat_style",
+                            "enemy_combat_style",
+                            "stance",
+                            "enemy_stance",
+                            "slayer_task_only",
+                            "min_prayer_cost_active",
+                            "subcategory",
+                            "category",
+                            "location",
+                        ):
+                            if extra_k in tmeta and extra_k != "category":
+                                merged[extra_k] = tmeta[extra_k]
+                        filtered.append(merged)
                     filtered.sort(key=lambda x: (cat_ord.get((x.get("category") or "").lower(), 99), x.get("max_progress") or 0))
                     sk_data["tasks"] = filtered[:limit]
                 return json.dumps(live, ensure_ascii=False, indent=2)
@@ -417,16 +490,49 @@ def _parse_plan_arg(plan: dict | str) -> dict:
     return plan
 
 
+def _current_hp_and_ae() -> tuple[int | None, float]:
+    """Best-effort lookup of player Max HP and built-in Auto-Eat threshold."""
+    max_hp: int | None = None
+    ae_thresh: float = 0.25
+    try:
+        save, _, _ = _get_save()
+        ae = compute_auto_eat_info(save)
+        max_hp = ae["base_max_hp"]
+        ae_thresh = ae["auto_eat_threshold"]
+    except Exception:
+        pass
+    if _bridge_available():
+        try:
+            c = json.loads(_bridge_call("/combat"))
+            ph = c.get("player_health") or {}
+            if ph.get("max"):
+                max_hp = int(ph["max"])
+            if ph.get("auto_eat_threshold"):
+                ae_thresh = float(ph["auto_eat_threshold"])
+        except Exception:
+            pass
+    return max_hp, ae_thresh
+
+
 @mcp.tool()
 def validate_plan(plan: dict | str) -> str:
     """Statically validate an Action Plan (JSON object or string) offline against
     MelvorBase.json (checks op names, required parameters, valid item/recipe/
-    quest/shop/enemy/area/dungeon IDs, and safety guards on combat/thieving)."""
+    quest/shop/enemy/area/dungeon/astrology IDs, and death-risk safety guards on
+    combat, thieving, and agility against your Max HP & Auto-Eat threshold)."""
     try:
         plan_obj = _parse_plan_arg(plan)
     except Exception as e:
         return json.dumps({"valid": False, "errors": [f"invalid JSON: {e}"]})
-    return json.dumps(validate_plan_dict(plan_obj), ensure_ascii=False, indent=2)
+    max_hp, ae_thresh = _current_hp_and_ae()
+    res = validate_plan_dict(plan_obj, player_max_hp=max_hp, auto_eat_threshold=ae_thresh)
+    if max_hp is not None:
+        res["player_safety_context"] = {
+            "max_hp": max_hp,
+            "auto_eat_threshold": ae_thresh,
+            "builtin_auto_eat_hp": int(round(max_hp * ae_thresh)),
+        }
+    return json.dumps(res, ensure_ascii=False, indent=2)
 
 
 @mcp.tool()
@@ -461,7 +567,8 @@ def set_action_plan(plan: dict | str, validate_first: bool = True) -> str:
     except Exception as e:
         return json.dumps({"ok": False, "error": f"invalid JSON: {e}"})
 
-    validation = validate_plan_dict(plan_obj)
+    max_hp, ae_thresh = _current_hp_and_ae()
+    validation = validate_plan_dict(plan_obj, player_max_hp=max_hp, auto_eat_threshold=ae_thresh)
     if validate_first and not validation["valid"]:
         return json.dumps(
             {"ok": False, "error": "plan validation failed", "validation": validation},
@@ -737,8 +844,8 @@ def browse_knowledge(topic: str) -> str:
 @mcp.tool()
 def search_knowledge(query: str, kind: str | None = None, limit: int = 20) -> str:
     """Search offline Melvor Idle 2 data (English or Chinese!) for exact IDs,
-    prices, sell values, quest steps, or enemy stats.
-    kind: optional 'item', 'quest', 'shop', or 'enemy'."""
+    prices, sell values, quest steps, enemy stats, Astrology nodes, or Agility courses.
+    kind: optional 'item', 'quest', 'shop', 'enemy', 'astrology', or 'agility'."""
     res = search_knowledge_data(query, kind=kind, limit=limit)
     return json.dumps(res, ensure_ascii=False, indent=2)
 

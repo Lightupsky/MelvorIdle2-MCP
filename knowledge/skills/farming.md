@@ -56,13 +56,65 @@
 | `MelvorBase:RedwoodTree` | Redwood Tree | Trees | 90 | 32676 | 4320.0 | 0 | Redwood Tree Seed | 271× Wine | 250× Redwood Log |
 | `MelvorBase:MangoTree` | Mango Tree | Orchard | 95 | 2569 | 2880.0 | 15 | Mango Tree Seed | 29× Wine | 200× Mango |
 
+## 地块（Farming Plots）
+
+| ID | 名称 | 分类 | 解锁费用 | 解锁需求 |
+|---|---|---|---|---|
+| `MelvorBase:Allotment1` | Allotment 1 | Allotments | 3,000 Gold Pieces |  |
+| `MelvorBase:Allotment2` | Allotment 2 | Allotments | 3,000 Gold Pieces |  |
+| `MelvorBase:Allotment3` | Allotment 3 | Allotments | 40,000 Gold Pieces |  |
+| `MelvorBase:Allotment4` | Allotment 4 | Allotments | 90,000 Gold Pieces | Farming Lv.25 |
+| `MelvorBase:Allotment5` | Allotment 5 | Allotments | 250,000 Gold Pieces | Farming Lv.35 |
+| `MelvorBase:Allotment6` | Allotment 6 | Allotments | 550,000 Gold Pieces | Farming Lv.45 |
+| `MelvorBase:Allotment7` | Allotment 7 | Allotments | 1,500,000 Gold Pieces | Farming Lv.55 |
+| `MelvorBase:Allotment8` | Allotment 8 | Allotments | 3,500,000 Gold Pieces | Farming Lv.65 |
+| `MelvorBase:Allotment9` | Allotment 9 | Allotments | 10,000,000 Gold Pieces | Farming Lv.75 |
+| `MelvorBase:Allotment10` | Allotment 10 | Allotments | 20,000,000 Gold Pieces | Farming Lv.85 |
+| `MelvorBase:Herb1` | Herb 1 | Herbs | 4,000 Gold Pieces |  |
+| `MelvorBase:Herb2` | Herb 2 | Herbs | 10,000 Gold Pieces | Farming Lv.10 |
+| `MelvorBase:Herb3` | Herb 3 | Herbs | 60,000 Gold Pieces | Farming Lv.20 |
+| `MelvorBase:Herb4` | Herb 4 | Herbs | 150,000 Gold Pieces | Farming Lv.30 |
+| `MelvorBase:Herb5` | Herb 5 | Herbs | 350,000 Gold Pieces | Farming Lv.40 |
+| `MelvorBase:Herb6` | Herb 6 | Herbs | 800,000 Gold Pieces | Farming Lv.50 |
+| `MelvorBase:Herb7` | Herb 7 | Herbs | 2,000,000 Gold Pieces | Farming Lv.60 |
+| `MelvorBase:Herb8` | Herb 8 | Herbs | 5,000,000 Gold Pieces | Farming Lv.70 |
+| `MelvorBase:Herb9` | Herb 9 | Herbs | 10,000,000 Gold Pieces | Farming Lv.80 |
+| `MelvorBase:Herb10` | Herb 10 | Herbs | 30,000,000 Gold Pieces | Farming Lv.92 |
+| `MelvorBase:Tree1` | Tree 1 | Trees | 100,000 Gold Pieces | Farming Lv.15 |
+| `MelvorBase:Tree2` | Tree 2 | Trees | 400,000 Gold Pieces | Farming Lv.30 |
+| `MelvorBase:Tree3` | Tree 3 | Trees | 1,500,000 Gold Pieces | Farming Lv.45 |
+| `MelvorBase:Tree4` | Tree 4 | Trees | 6,500,000 Gold Pieces | Farming Lv.60 |
+| `MelvorBase:Tree5` | Tree 5 | Trees | 13,000,000 Gold Pieces | Farming Lv.75 |
+| `MelvorBase:Tree6` | Tree 6 | Trees | 50,000,000 Gold Pieces | Farming Lv.90 |
+| `MelvorBase:Orchard1` | Orchard 1 | Orchard | 1,000,000 Gold Pieces | Farming Lv.35 |
+| `MelvorBase:Orchard2` | Orchard 2 | Orchard | 1,500,000 Gold Pieces | Farming Lv.45 |
+| `MelvorBase:Orchard3` | Orchard 3 | Orchard | 3,000,000 Gold Pieces | Farming Lv.55 |
+| `MelvorBase:Orchard4` | Orchard 4 | Orchard | 8,000,000 Gold Pieces | Farming Lv.65 |
+| `MelvorBase:Orchard5` | Orchard 5 | Orchard | 15,000,000 Gold Pieces | Farming Lv.75 |
+| `MelvorBase:Orchard6` | Orchard 6 | Orchard | 35,000,000 Gold Pieces | Farming Lv.85 |
+| `MelvorBase:Compost1` | Compost 1 | CompostBins | 5,000 Gold Pieces | Farming Lv.5 |
+| `MelvorBase:Compost2` | Compost 2 | CompostBins | 100,000 Gold Pieces | Farming Lv.20 |
+| `MelvorBase:Compost3` | Compost 3 | CompostBins | 300,000 Gold Pieces | Farming Lv.35 |
+| `MelvorBase:Compost4` | Compost 4 | CompostBins | 1,000,000 Gold Pieces | Farming Lv.50 |
+| `MelvorBase:Compost5` | Compost 5 | CompostBins | 4,500,000 Gold Pieces | Farming Lv.65 |
+| `MelvorBase:Compost6` | Compost 6 | CompostBins | 10,000,000 Gold Pieces | Farming Lv.80 |
+| `MelvorBase:Flower1` | Flower 1 | Flowers | 300,000 Gold Pieces | Farming Lv.30 |
+| `MelvorBase:Flower2` | Flower 2 | Flowers | 1,000,000 Gold Pieces | Farming Lv.50 |
+| `MelvorBase:Flower3` | Flower 3 | Flowers | 4,500,000 Gold Pieces | Farming Lv.65 |
+| `MelvorBase:Flower4` | Flower 4 | Flowers | 25,000,000 Gold Pieces | Farming Lv.90 |
+| `MelvorBase:MillFarm1` | Mill Farm 1 | MillFarm | 15,000 Gold Pieces | Farming Lv.10 |
+| `MelvorBase:MillFarm2` | Mill Farm 2 | MillFarm | 250,000 Gold Pieces | Farming Lv.25 |
+| `MelvorBase:MillFarm3` | MillFarm 3 | MillFarm | 500,000 Gold Pieces | Farming Lv.40 |
+| `MelvorBase:MillFarm4` | MillFarm 4 | MillFarm | 1,500,000 Gold Pieces | Farming Lv.60 |
+| `MelvorBase:MillFarm5` | MillFarm 5 | MillFarm | 3,000,000 Gold Pieces | Farming Lv.80 |
+
 ## 磨坊（Grain Mill）
 
-| ID | 名称 | 间隔(s) | 材料 | 产物 |
-|---|---|---|---|---|
-| `MelvorBase:Flour` | Flour | 0.0 | 10× Wheat | 50× Flour |
-| `MelvorBase:Sugar` | Sugar | 0.0 | 10× Sugarcane | 50× Sugar |
-| `MelvorBase:BasicGrain` | Basic Grain | 0.0 | 10× Wheat | 20× Grain |
-| `MelvorBase:QualityGrain` | Quality Grain | 0.0 | 20× Wheat | 40× Grain |
-| `MelvorBase:HighQualityGrain` | High Quality Grain | 0.0 | 30× Wheat | 80× Grain |
-| `MelvorBase:FineGrain` | Fine Grain | 0.0 | 40× Wheat, 10× Corn, 10× Flax | 240× Grain |
+| ID | 名称 | 间隔(s) | 经验 | 材料 | 产物 |
+|---|---|---|---|---|---|
+| `MelvorBase:Flour` | Flour | 300.0 | 2 | 10× Wheat | 50× Flour |
+| `MelvorBase:Sugar` | Sugar | 300.0 | 2 | 10× Sugarcane | 50× Sugar |
+| `MelvorBase:BasicGrain` | Basic Grain | 300.0 | 3 | 10× Wheat | 20× Grain |
+| `MelvorBase:QualityGrain` | Quality Grain | 300.0 | 5 | 20× Wheat | 40× Grain |
+| `MelvorBase:HighQualityGrain` | High Quality Grain | 300.0 | 7 | 30× Wheat | 80× Grain |
+| `MelvorBase:FineGrain` | Fine Grain | 300.0 | 10 | 40× Wheat, 10× Corn, 10× Flax | 240× Grain |

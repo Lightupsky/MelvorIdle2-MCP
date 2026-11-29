@@ -51,13 +51,13 @@
 
 ## 篝火（Bonfires）
 
-| ID | 名称 | 需求 | 成本 |
-|---|---|---|---|
-| `MelvorBase:Normal` | Normal Bonfire |  |  |
-| `MelvorBase:Oak` | Oak Bonfire | Firemaking Lv.10 | 15,000 Gold Pieces |
-| `MelvorBase:Willow` | Willow Bonfire | Firemaking Lv.25 | 50,000 Gold Pieces |
-| `MelvorBase:Maple` | Maple Bonfire | Firemaking Lv.40 | 200,000 Gold Pieces |
-| `MelvorBase:Yew` | Yew Bonfire | Firemaking Lv.60 | 1,000,000 Gold Pieces |
-| `MelvorBase:Magic` | Magic Bonfire | Firemaking Lv.75 | 4,000,000 Gold Pieces |
-| `MelvorBase:HardOak` | Hard Oak Bonfire | Firemaking Lv.85 | 10,000,000 Gold Pieces |
-| `MelvorBase:Redwood` | Redwood Bonfire | Firemaking Lv.95 | 30,000,000 Gold Pieces |
+| ID | 名称 | 需求 | 成本 | 加成 |
+|---|---|---|---|---|
+| `MelvorBase:Normal` | Normal Bonfire |  |  | Global.GlobalPercentXpGained +1.0% |
+| `MelvorBase:Oak` | Oak Bonfire | Firemaking Lv.10 | 15,000 Gold Pieces | Firemaking.IncreasedProductChance(Ash) +10, Firemaking.IncreasedProductChance(Charcoal) +10, Global.GlobalPercentXpGained +1.0% |
+| `MelvorBase:Willow` | Willow Bonfire | Firemaking Lv.25 | 50,000 Gold Pieces | Firemaking.IncreasedProductChance(Ash) +20, Firemaking.IncreasedProductChance(Charcoal) +20, Global.GlobalPercentXpGained +1.0% |
+| `MelvorBase:Maple` | Maple Bonfire | Firemaking Lv.40 | 200,000 Gold Pieces | Firemaking.IncreasedProductChance(Ash) +30, Firemaking.IncreasedProductChance(Charcoal) +30, Global.GlobalPercentXpGained +2 |
+| `MelvorBase:Yew` | Yew Bonfire | Firemaking Lv.60 | 1,000,000 Gold Pieces | Firemaking.IncreasedProductChance(Ash) +40, Firemaking.IncreasedProductChance(Charcoal) +40, Global.GlobalPercentXpGained +2.0% |
+| `MelvorBase:Magic` | Magic Bonfire | Firemaking Lv.75 | 4,000,000 Gold Pieces | Firemaking.IncreasedProductChance(Ash) +50, Firemaking.IncreasedProductChance(Charcoal) +50, Global.GlobalPercentXpGained +2 |
+| `MelvorBase:HardOak` | Hard Oak Bonfire | Firemaking Lv.85 | 10,000,000 Gold Pieces | Firemaking.IncreasedProductChance(Ash) +70, Firemaking.IncreasedProductChance(Charcoal) +75, Global.GlobalPercentXpGained +4.0% |
+| `MelvorBase:Redwood` | Redwood Bonfire | Firemaking Lv.95 | 30,000,000 Gold Pieces | Firemaking.IncreasedProductChance(Ash) +100, Firemaking.IncreasedProductChance(Charcoal) +100, Global.GlobalPercentXpGained +5.0% |
