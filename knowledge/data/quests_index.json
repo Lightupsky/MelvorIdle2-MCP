@@ -749,17 +749,9 @@
         "description": "I mean... They won't mind if we borrow them, right?",
         "tasks": [
           {
-            "id": "0",
-            "goals": [
-              "窃取 1× CapitalGuard"
-            ],
-            "condition_goals": [],
-            "costs_items": [],
-            "costs_currencies": []
-          },
-          {
             "id": "1",
             "goals": [
+              "窃取 1× CapitalGuard",
               "通过 Thieving 获取 2× Confiscated Visitor Pass"
             ],
             "condition_goals": [],

@@ -15,7 +15,7 @@
 | `MelvorBase:FireflyNooseWand` | Firefly Noose Wand | 45 | 48 | 3.0 | 4 | 15× Firefly, 15× Nightreed Braid, Maple Log | Firefly Noose Wand |  |
 | `MelvorBase:DragonboneOffhandGlaive` | Dragonbone Offhand Glaive | 53 | 121 | 3.0 | 8 | 2× Small Dragon Bone, 2× Runite Bar | Dragonbone Offhand Glaive |  |
 | `MelvorBase:StripedFurBoots` | Striped Fur Boots | 62 | 178 | 3.0 | 9 | 2× Rabbit Fur, 6× Striped Hyena Leather | Striped Fur Boots |  |
-| `MelvorBase:PhantomShield` | Phantom Shield | 73 | 216 | 3.0 | 9 | 5× Phantom Veil | Phantom Shield |  |
+| `MelvorBase:StripedCape` | Striped Cape | 67 | 234 | 3.0 | 10 | 12× Striped Hyena Leather | Striped Cape |  |
 | `MelvorBase:CaribouAntlerHelmet` | Caribou Antler Helmet | 80 | 261 | 3.0 | 9 | 8× Caribou Antler, 2× Dragonite Bar | Caribou Antler Helmet |  |
 | `MelvorBase:ScabjawBeastGauntlets` | Scabjaw Beast Gauntlets | 82 | 338 | 3.0 | 12 | 5× Scabjaw Beast Horn, 2× Dragonite Bar | Scabjaw Beast Gauntlets |  |
 | `MelvorBase:SpectreMitts` | Spectre Mitts | 83 | 338 | 3.0 | 12 | 4× Spectre Ectoplasm, Silk | Spectre Mitts |  |
@@ -266,7 +266,7 @@
 | `MelvorBase:GreenToadskinShield` | Green Toadskin Shield | 40 | 42 | 3.0 | 4 | 2× Green Toadskin | Green Toadskin Shield |  |
 | `MelvorBase:GreenDragonscaleShield` | Green Dragonscale Shield | 46 | 108 | 3.0 | 9 | Small Green Dragonscale, 2× Adamantite Bar | Green Dragonscale Shield |  |
 | `MelvorBase:BlueDragonscaleShield` | Blue Dragonscale Shield | 56 | 156 | 3.0 | 9 | 3× Small Blue Dragonscale, 2× Runite Bar | Blue Dragonscale Shield |  |
-| `MelvorBase:StripedCape` | Striped Cape | 67 | 234 | 3.0 | 10 | 12× Striped Hyena Leather | Striped Cape |  |
+| `MelvorBase:PhantomShield` | Phantom Shield | 73 | 216 | 3.0 | 9 | 5× Phantom Veil | Phantom Shield |  |
 | `MelvorBase:RedDragonscaleShield` | Red Dragonscale Shield | 75 | 227 | 3.0 | 9 | 3× Small Red Dragonscale, 2× Dawnsteel Bar | Red Dragonscale Shield |  |
 | `MelvorBase:BlackDragonscaleShield` | Black Dragonscale Shield | 85 | 324 | 3.0 | 11 | 4× Small Black Dragonscale, 2× Dragonite Bar | Black Dragonscale Shield |  |
 
@@ -326,11 +326,11 @@
 
 | ID | 名称 | 等级 | 经验 | 间隔(s) | 步骤 | 材料 | 产物 | 需求 |
 |---|---|---|---|---|---|---|---|---|
-| `MelvorBase:TrackersBandI` | Trackers Band I | 22 | 36 | 3.0 | 6 | Silver Bar, Scamp Toadskin, Topaz | Trackers Band I |  |
-| `MelvorBase:TrackersBandII` | Trackers Band II | 31 | 59 | 3.0 | 8 | Silver Bar, 2× Swamp Snakeskin, Sapphire | Trackers Band II |  |
-| `MelvorBase:TrackersBandIII` | Trackers Band III | 48 | 97 | 3.0 | 8 | Silver Bar, 10× Wolf Fang, Ruby | Trackers Band III |  |
-| `MelvorBase:TrackersBandIV` | Trackers Band IV | 60 | 158 | 3.0 | 9 | 2× Silver Bar, 3× Black Fang, Emerald | Trackers Band IV |  |
-| `MelvorBase:TrackersBandV` | Trackers Band V | 80 | 294 | 3.0 | 11 | 2× Silver Bar, 3× Spectre Ectoplasm, Diamond | Trackers Band V |  |
+| `MelvorBase:TrackersBandI` | Tracker's Band I | 22 | 36 | 3.0 | 6 | Silver Bar, Scamp Toadskin, Topaz | Tracker's Band I |  |
+| `MelvorBase:TrackersBandII` | Tracker's Band II | 31 | 59 | 3.0 | 8 | Silver Bar, 2× Swamp Snakeskin, Sapphire | Tracker's Band II |  |
+| `MelvorBase:TrackersBandIII` | Tracker's Band III | 48 | 97 | 3.0 | 8 | Silver Bar, 10× Wolf Fang, Ruby | Tracker's Band III |  |
+| `MelvorBase:TrackersBandIV` | Tracker's Band IV | 60 | 158 | 3.0 | 9 | 2× Silver Bar, 3× Black Fang, Emerald | Tracker's Band IV |  |
+| `MelvorBase:TrackersBandV` | Tracker's Band V | 80 | 294 | 3.0 | 11 | 2× Silver Bar, 3× Spectre Ectoplasm, Diamond | Tracker's Band V |  |
 
 ## BeastcraftingWildebeastWeapons
 

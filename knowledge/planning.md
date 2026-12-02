@@ -70,13 +70,13 @@
 - **Astrology（占星，12 星座 / 240 节点）**：
   - 调用 **`get_astrology(constellation=...)`** 可直接读取（实时或离线）每个星座当前累计知识（`knowledge`）、已解锁次/主节点 ID、**空闲可解锁槽位**与**下一级次节点知识阈值**（详见 `browse_knowledge("skills:astrology")`）。
   - 规则：次节点按累计知识阈值解锁（不扣除知识），每解锁 4 个次节点免费获赠 1 个主节点名额；可直接用 `op: "astrology_unlock_node"` 点出高 ROI 永久加成节点！
-- **Firemaking（生火篝火，8 级篝火）**：升级与维持篝火可提供持续全局/技能增益；烧木练级同时清理 Firemaking 专精任务与篝火升级。
-- **Hunting 图鉴 & 陷阱（0.11.7alpha 加强）**：基础陷阱现已内置失败保底 `+2% FlatTrappingSuccessChance`；刷齐不同猎物与稀有亚种可提升 `HuntingJournalBonus`（24 项永久加成）。
+- **Firemaking（生火篝火 & 祈祷核心，0.11.8alpha 更新）**：升级与维持篝火可提供持续全局/技能增益；烧木练级同时清理 Firemaking 专精任务与篝火升级。`0.11.8alpha` 起可燃烧 `BlessedCore`（需 Firemaking + Smithing Lv.72，产 20× Molten Glass + 320 Prayer Points）与 `BlessedIronCore`（Lv.82，产 40× Molten Glass + 360 Prayer Points）。
+- **Hunting 图鉴 & 陷阱（0.11.7alpha–0.11.8alpha 加强）**：基础陷阱现已内置失败保底 `+2% FlatTrappingSuccessChance`；支持 `hunting_select_trap` / `hunting_toggle_bait` / `hunting_toggle_trapless`（或 `start_action` 直接传 `trap` 参数）切换陷阱与诱饵；刷齐不同猎物与稀有亚种可提升 `HuntingJournalBonus`（24 项永久加成）。
 - **Thieving 劫案加成与分散事件**：推进不同地点偷窃可解锁 `ThievingHeistBonus`（16 项）与专属 Distractions。
 - **Agility（敏捷 / 灵巧）**：5 项技巧（`Climbing`/`Jumping`/`Balancing`/`Swimming`/`Tumbling`）经验独立累计，同时产出 Agility Marks 购买全技能套装与手套。**注意：敏捷障碍失败会扣血且死亡会随机销毁一件敏捷工具带装备**，详见下方「维度 6：死亡风险与主动智能自动进食」。
 
 ### 维度 5：被动零占位技能（Farming & Ranching）
-- **完全不占主动作槽**：在队列开头及每 1.5–2 小时穿插瞬间步骤：`farming_harvest_all` → `farming_plant_all` → `farming_water_all` → `ranching_maintain`。
+- **完全不占主动作槽**：在队列开头及每 1.5–2 小时穿插瞬间步骤：`farming_harvest_all` → `farming_plant_all` → `farming_water_all` → `ranching_maintain`（并可用 `ranching_buy_land` / `ranching_buy_enclosure` / `ranching_upgrade_enclosure` / `ranching_buy_enclosure_upgrade` / `ranching_buy_animal` 扩建牧场；`0.11.8alpha` 已修复牧场围栏升级加成生效问题）。
 - **0.11.7alpha 利好**：27 种农作物与堆肥的 **自动化解锁消耗（`AutomationCosts`）大幅下调约 30–50%**（如 Onion/Compost/Penril 仅需 1 个、Wheat 3 个），更早即可开启农田全自动循环！
 - 牧场产出的皮革/毛料/食材直接反哺 Crafting / Cooking / 任务提交。
 

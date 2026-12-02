@@ -1,6 +1,7 @@
 # Ranching（牧场，被动技能）
 
 > 实体 ID：`MelvorBase:Ranching` | 动物：20 | 牧地：15 | 围栏：53 | 围栏升级：4 | 变体：165
+> 操控提示：购买牧地 `ranching_buy_land` → 建造/升级围栏 `ranching_buy_enclosure` / `ranching_upgrade_enclosure` → 购买围栏升级 `ranching_buy_enclosure_upgrade` → 购入动物 `ranching_buy_animal` → 日常照料 `ranching_maintain`。
 
 ## 牧场动物（Animals）
 

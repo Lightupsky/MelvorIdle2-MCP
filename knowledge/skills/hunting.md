@@ -1,6 +1,7 @@
 # Hunting（狩猎）
 
-> 实体 ID：`MelvorBase:Hunting` | 组件：`Action` | 猎物：44 | 狩猎地：12 | 物种变体：71
+> 实体 ID：`MelvorBase:Hunting` | 组件：`Action` | 猎物：44 | 狩猎地：12 | 陷阱：29 | 物种变体：71
+> 操控提示：选择/切换陷阱请用 `hunting_select_trap`（或在 `start_action` 中传 `trap` / `trapless` / `use_bait` / `auto_swap`）；查询可用陷阱与当前选择请用 `list_available_actions('Hunting')`。
 
 ## 狩猎区域（Hunting Locations）
 
@@ -67,6 +68,40 @@
 | `MelvorBase:FinTorag` | Fin Torag | ToragGrounds | 94 | 1272 | TrackingStick / ToragTrap / Sparkling Bait | 50% / 40% |  | 10× Torag Hide, Fin Torag Core (0.1%), 2× Large Bone, Barrentoe Herb Seed (20%) |
 | `MelvorBase:ShadowFox` | Shadow Fox | MoonlitHills | 96 | 1456 | AnimalWhistle / Snare / Meat Bait | 50% / 40% |  | 8× Shadow Fox Fur, 2× Bone |
 | `MelvorBase:CulTorag` | Cul Torag | ToragGrounds | 97 | 1351 | TrackingStick / ToragTrap / Sparkling Bait | 50% / 40% |  | 10× Torag Hide, Cul Torag Core (0.1%), 2× Large Bone, Barrentoe Herb Seed (20%) |
+
+## 陷阱（Hunting Traps）
+
+| 陷阱物品 ID | 名称 | 陷阱类型 (TrapType) | 成功加成 | 失败保底加成 |
+|---|---|---|---|---|
+| `MelvorBase:BasicSnare` | Basic Snare | `Snare` |  | Hunting.FlatTrappingSuccessChance +2.0% |
+| `MelvorBase:ReinforcedSnare` | Reinforced Snare | `Snare` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +5.0% | Hunting.FlatTrappingSuccessChance +5.0% |
+| `MelvorBase:FortifiedSnare` | Fortified Snare | `Snare` | Hunting.PreservationChance +40.0%, Hunting.FlatTrappingSuccessChance +10.0% | Hunting.FlatTrappingSuccessChance +10.0% |
+| `MelvorBase:BasicSmallBirdCatcher` | Basic Small Bird Catcher | `SmallBirdCatcher` |  | Hunting.FlatTrappingSuccessChance +2.0% |
+| `MelvorBase:ReinforcedSmallBirdCatcher` | Reinforced Small Bird Catcher | `SmallBirdCatcher` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +5.0% | Hunting.FlatTrappingSuccessChance +5.0% |
+| `MelvorBase:FortifiedSmallBirdCatcher` | Fortified Small Bird Catcher | `SmallBirdCatcher` | Hunting.PreservationChance +40.0%, Hunting.FlatTrappingSuccessChance +10.0% | Hunting.FlatTrappingSuccessChance +10.0% |
+| `MelvorBase:BasicNet` | Basic Net | `Net` |  | Hunting.FlatTrappingSuccessChance +2.0% |
+| `MelvorBase:ReinforcedNet` | Reinforced Net | `Net` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +5.0% | Hunting.FlatTrappingSuccessChance +5.0% |
+| `MelvorBase:FortifiedNet` | Fortified Net | `Net` | Hunting.PreservationChance +40.0%, Hunting.FlatTrappingSuccessChance +10.0% | Hunting.FlatTrappingSuccessChance +10.0% |
+| `MelvorBase:BasicLargeBirdNet` | Basic Large Bird Net | `LargeBirdNet` |  | Hunting.FlatTrappingSuccessChance +2.0% |
+| `MelvorBase:ReinforcedLargeBirdNet` | Reinforced Large Bird Net | `LargeBirdNet` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +5.0% | Hunting.FlatTrappingSuccessChance +5.0% |
+| `MelvorBase:FortifiedLargeBirdNet` | Fortified Large Bird Net | `LargeBirdNet` | Hunting.PreservationChance +40.0%, Hunting.FlatTrappingSuccessChance +10.0% | Hunting.FlatTrappingSuccessChance +10.0% |
+| `MelvorBase:BasicPitfallTrap` | Basic Pitfall Trap | `PitfallTrap` |  | Hunting.FlatTrappingSuccessChance +2.0% |
+| `MelvorBase:ReinforcedPitfallTrap` | Reinforced Pitfall Trap | `PitfallTrap` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +5.0% | Hunting.FlatTrappingSuccessChance +5.0% |
+| `MelvorBase:FortifiedPitfallTrap` | Fortified Pitfall Trap | `PitfallTrap` | Hunting.PreservationChance +40.0%, Hunting.FlatTrappingSuccessChance +10.0% | Hunting.FlatTrappingSuccessChance +10.0% |
+| `MelvorBase:BasicButterflyKit` | Basic Butterfly Kit | `ButterflyKit` |  | Hunting.FlatTrappingSuccessChance +2.0% |
+| `MelvorBase:ReinforcedButterflyKit` | Reinforced Butterfly Kit | `ButterflyKit` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +5.0% | Hunting.FlatTrappingSuccessChance +5.0% |
+| `MelvorBase:FortifiedButterflyKit` | Fortified Butterfly Kit | `ButterflyKit` | Hunting.PreservationChance +40.0%, Hunting.FlatTrappingSuccessChance +10.0% | Hunting.FlatTrappingSuccessChance +10.0% |
+| `MelvorBase:BasicSpiritBox` | Basic Spirit Box | `SpiritBox` |  | Hunting.FlatTrappingSuccessChance +2.0% |
+| `MelvorBase:ReinforcedSpiritBox` | Reinforced Spirit Box | `SpiritBox` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +5.0% | Hunting.FlatTrappingSuccessChance +5.0% |
+| `MelvorBase:FortifiedSpiritBox` | Fortified Spirit Box | `SpiritBox` | Hunting.PreservationChance +40.0%, Hunting.FlatTrappingSuccessChance +10.0% | Hunting.FlatTrappingSuccessChance +10.0% |
+| `MelvorBase:ToragTrap` | Torag Trap | `ToragTrap` |  |  |
+| `MelvorBase:BasicToragTrap` | Basic Torag Trap | `ToragTrap` |  | Hunting.FlatTrappingSuccessChance +2.0% |
+| `MelvorBase:ReinforcedToragTrap` | Reinforced Torag Trap | `ToragTrap` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +5.0% | Hunting.FlatTrappingSuccessChance +5.0% |
+| `MelvorBase:FortifiedToragTrap` | Fortified Torag Trap | `ToragTrap` | Hunting.PreservationChance +40.0%, Hunting.FlatTrappingSuccessChance +10.0% | Hunting.FlatTrappingSuccessChance +10.0% |
+| `MelvorBase:IronsteelPitfallTrap` | Ironsteel Pitfall Trap | `PitfallTrap` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +7.0% | Hunting.FlatTrappingSuccessChance +3.0% |
+| `MelvorBase:DragonruneSnare` | Dragonrune Snare | `Snare` | Hunting.PreservationChance +42.0%, Hunting.FlatTrappingSuccessChance +13.0% | Hunting.FlatTrappingSuccessChance +8.0% |
+| `MelvorBase:BlackSpiritBox` | Black Spirit Box | `SpiritBox` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +8.0%, Hunting.DoublingChance +6.0% | Hunting.FlatTrappingSuccessChance +3.0%, Hunting.DoublingChance -1.0% |
+| `MelvorBase:WeightedRockNet` | Weighted Rock Net | `WeightedRockNet` | Hunting.PreservationChance +20.0%, Hunting.FlatTrappingSuccessChance +5.0% | Hunting.FlatTrappingSuccessChance +5.0% |
 
 ## 稀有/特殊物种与收集品（Hunting Species）
 

@@ -96,10 +96,15 @@ $wrapperDll = Join-Path $bridge 'hostfxr_wrapper.dll'
 # Use prebuilt DLLs by default so end-users don't need .NET SDK or MinGW GCC.
 # Only build if -Rebuild is passed OR prebuilt DLLs are missing.
 if ($Rebuild -or -not (Test-Path $hookBuilt)) {
-    $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
-    if (-not $dotnet) { Write-Error "dotnet SDK not found in PATH (required when -Rebuild is set or prebuilt DLL is missing)." }
+    $dotnetExe = (Get-Command dotnet -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+    if (-not $dotnetExe) {
+        foreach ($cand in @("$env:USERPROFILE\.dotnet\dotnet.exe", 'C:\Program Files\dotnet\dotnet.exe')) {
+            if (Test-Path $cand) { $dotnetExe = $cand; break }
+        }
+    }
+    if (-not $dotnetExe) { Write-Error "dotnet SDK not found in PATH or ~/.dotnet (required when -Rebuild is set or prebuilt DLL is missing)." }
     Write-Host "Building Melvor2BridgeHook ..."
-    & $dotnet.Source build (Join-Path $bridge 'Melvor2BridgeHook.csproj') -c Release | Select-Object -Last 6
+    & $dotnetExe build (Join-Path $bridge 'Melvor2BridgeHook.csproj') -c Release | Select-Object -Last 6
     if ($LASTEXITCODE -ne 0) { Write-Error "dotnet build failed." }
 }
 

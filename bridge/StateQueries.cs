@@ -343,7 +343,7 @@ namespace Melvor2Bridge
                     {
                         var comp = entry.Value;
                         if (!Bridge.IsActionComponent(comp)) continue;
-                        list.Add(new Dictionary<string, object>
+                        var entryDict = new Dictionary<string, object>
                         {
                             ["entity"] = eid,
                             ["entity_name"] = ename,
@@ -351,18 +351,27 @@ namespace Melvor2Bridge
                             ["type"] = comp.GetType().Name,
                             ["selected"] = Bridge.NameOf(Bridge.Prop(comp, "CurrentDescription")),
                             ["started"] = Bridge.Prop(comp, "IsStarted"),
-                            ["options"] = ExtractOptions(comp)
-                        });
+                            ["options"] = ExtractOptions(game, comp)
+                        };
+                        if (comp.GetType().Name == "HuntingActionComponent")
+                        {
+                            entryDict["selected_animal"] = Bridge.Prop(Bridge.Prop(Bridge.Prop(comp, "SelectedAnimal"), "Animal"), "Id")?.ToString();
+                            entryDict["current_animal"] = Bridge.Prop(Bridge.Prop(Bridge.Prop(comp, "CurrentAnimal"), "Animal"), "Id")?.ToString();
+                            entryDict["current_trap"] = Bridge.Prop(Bridge.Prop(comp, "CurrentTrap"), "Id")?.ToString();
+                            entryDict["auto_swap_to_next_trap"] = Bridge.Prop(comp, "AutoSwapToNextTrap");
+                        }
+                        list.Add(entryDict);
                     }
                 }
             }
             return Bridge.Serialize(new Dictionary<string, object> { ["actions"] = list });
         }
 
-        private static List<Dictionary<string, object>> ExtractOptions(object comp)
+        private static List<Dictionary<string, object>> ExtractOptions(object game, object comp)
         {
             var opts = new List<Dictionary<string, object>>();
             var seen = new HashSet<string>();
+            bool isHunting = comp.GetType().Name == "HuntingActionComponent";
             foreach (var propName in new[] { "ActiveRecipes", "Recipes", "Rocks", "Trees", "Animals", "ActiveCourses", "Courses", "Constellations", "ActiveConstellations" })
             {
                 var dict = Bridge.Prop(comp, propName);
@@ -374,12 +383,44 @@ namespace Melvor2Bridge
                     if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
                     var reqs = Bridge.Prop(unwrapped, "Requirements");
                     bool unlocked = reqs == null || (Bridge.Prop(reqs, "AreMet") is bool b && b);
-                    opts.Add(new Dictionary<string, object>
+                    var optDict = new Dictionary<string, object>
                     {
                         ["id"] = id,
                         ["name"] = Bridge.NameOf(unwrapped) ?? Bridge.NameOf(val),
                         ["unlocked"] = unlocked
-                    });
+                    };
+                    if (isHunting && val.GetType().Name == "ActiveHuntingAnimal")
+                    {
+                        var selTrap = Bridge.Prop(val, "SelectedTrap");
+                        var selTrapId = Bridge.Prop(selTrap, "Id")?.ToString();
+                        var prefBait = Bridge.Prop(unwrapped, "PreferredBait");
+                        var prefBaitId = Bridge.Prop(prefBait, "Id")?.ToString();
+                        var compatList = new List<Dictionary<string, object>>();
+                        if (Bridge.Prop(val, "CompatibleTraps") is IEnumerable ctEnum)
+                        {
+                            foreach (var ct in ctEnum)
+                            {
+                                var cid = Bridge.Prop(ct, "Id")?.ToString();
+                                compatList.Add(new Dictionary<string, object>
+                                {
+                                    ["id"] = cid,
+                                    ["name"] = Bridge.NameOf(ct),
+                                    ["quantity"] = cid != null ? Bridge.GetBankItemQuantity(game, cid) : 0
+                                });
+                            }
+                        }
+                        optDict["state"] = Bridge.Prop(val, "State")?.ToString();
+                        optDict["selected_trap"] = selTrapId;
+                        optDict["selected_trap_name"] = Bridge.NameOf(selTrap);
+                        optDict["selected_trap_qty"] = selTrapId != null ? Bridge.GetBankItemQuantity(game, selTrapId) : 0;
+                        optDict["trapless_enabled"] = Bridge.Prop(val, "TraplessEnabled");
+                        optDict["enable_trapless"] = Bridge.Prop(unwrapped, "EnableTrapless");
+                        optDict["use_bait"] = Bridge.Prop(val, "UseBait");
+                        optDict["preferred_bait"] = prefBaitId;
+                        optDict["preferred_bait_qty"] = prefBaitId != null ? Bridge.GetBankItemQuantity(game, prefBaitId) : 0;
+                        optDict["compatible_traps"] = compatList;
+                    }
+                    opts.Add(optDict);
                 }
             }
             return opts;
@@ -627,18 +668,75 @@ namespace Melvor2Bridge
             foreach (var al in Bridge.EnumerateDictionaryValues(Bridge.Prop(ranch, "ActiveLand")))
             {
                 var ldata = Bridge.Prop(al, "Land");
+                bool purchased = Bridge.Prop(al, "IsPurchased") is bool isp && isp;
+                bool canPurchase = false;
+                if (!purchased && ldata != null)
+                {
+                    var lreqs = Bridge.Prop(ldata, "Requirements");
+                    bool lreqsMet = lreqs == null || (Bridge.Prop(lreqs, "AreMet") is bool lrm && lrm);
+                    bool lAfford = false;
+                    try
+                    {
+                        var tracker = al.GetType().GetMethod("GetPurchaseCostTracker")?.Invoke(al, null);
+                        if (tracker != null && Bridge.Prop(tracker, "CanAfford") is bool ca) lAfford = ca;
+                    }
+                    catch { }
+                    canPurchase = lreqsMet && lAfford;
+                }
+
                 var enc = Bridge.Prop(al, "ActiveEnclosure");
-                var animals = Bridge.Prop(enc, "ActiveAnimals") as IEnumerable;
-                int animalCount = 0;
-                if (animals != null) foreach (var _ in animals) animalCount++;
-                lands.Add(new Dictionary<string, object>
+                var curEncData = Bridge.Prop(enc, "CurrentEnclosure") ?? Bridge.Prop(enc, "FirstEnclosure");
+                var nextEncData = Bridge.Prop(enc, "NextEnclosure");
+                var animalList = new List<Dictionary<string, object>>();
+                if (Bridge.Prop(enc, "ActiveAnimals") is IEnumerable animals)
+                {
+                    foreach (var ani in animals)
+                    {
+                        var recipe = Bridge.Prop(ani, "Recipe");
+                        var curVar = Bridge.Prop(ani, "CurrentVariant");
+                        object varObj = curVar != null ? (curVar.GetType().GetField("Item1")?.GetValue(curVar) ?? Bridge.Prop(curVar, "Item1")) : null;
+                        animalList.Add(new Dictionary<string, object>
+                        {
+                            ["id"] = Bridge.Prop(recipe, "Id")?.ToString(),
+                            ["name"] = Bridge.NameOf(recipe),
+                            ["variant"] = Bridge.Prop(varObj, "Id")?.ToString(),
+                            ["sick"] = Bridge.Prop(ani, "IsSick"),
+                            ["wants_pets"] = Bridge.Prop(ani, "WantsPets"),
+                            ["hunger"] = Bridge.Prop(ani, "Hunger") is double hg ? Math.Round(hg, 3) : null,
+                            ["happiness"] = Bridge.Prop(ani, "Happiness") is double hp ? Math.Round(hp, 3) : null
+                        });
+                    }
+                }
+                var upgrades = new List<string>();
+                if (Bridge.Prop(enc, "ActiveUpgrades") is IEnumerable upgEnum)
+                {
+                    foreach (var u in upgEnum)
+                    {
+                        var uid = Bridge.Prop(u, "Id")?.ToString();
+                        if (uid != null) upgrades.Add(uid);
+                    }
+                }
+                var landDict = new Dictionary<string, object>
                 {
                     ["id"] = Bridge.Prop(ldata, "Id")?.ToString(),
-                    ["purchased"] = Bridge.Prop(al, "IsPurchased"),
+                    ["name"] = Bridge.NameOf(ldata),
+                    ["purchased"] = purchased,
+                    ["can_purchase"] = canPurchase,
                     ["requires_attention"] = Bridge.Prop(al, "RequiresAttention"),
-                    ["enclosure"] = Bridge.Prop(Bridge.Prop(enc, "FirstEnclosure"), "Id")?.ToString(),
-                    ["animal_count"] = animalCount
-                });
+                    ["enclosure"] = Bridge.Prop(curEncData, "Id")?.ToString(),
+                    ["enclosure_name"] = Bridge.NameOf(curEncData),
+                    ["next_enclosure"] = Bridge.Prop(nextEncData, "Id")?.ToString(),
+                    ["animal_limit"] = Bridge.Prop(curEncData, "AnimalLimit"),
+                    ["animal_count"] = animalList.Count,
+                    ["animals"] = animalList,
+                    ["upgrades"] = upgrades
+                };
+                if (enc != null)
+                {
+                    landDict["maintenance"] = Bridge.Prop(enc, "Maintenance") is double mt ? Math.Round(mt, 3) : null;
+                    landDict["avg_happiness"] = Bridge.Prop(enc, "AvgHappiness") is double ah ? Math.Round(ah, 3) : null;
+                }
+                lands.Add(landDict);
             }
             outDict["ranching_lands"] = lands;
             outDict["ranching_requires_attention"] = Bridge.Prop(ranch, "RequiresAttention");

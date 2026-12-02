@@ -216,6 +216,21 @@ namespace Melvor2Bridge
                     var ranch = Bridge.FindComponent(game, "MelvorBase:Ranching", "Passive");
                     CheckProp(report, "Farming.ActivePlots", farm, "ActivePlots", fatal: false);
                     CheckProp(report, "Ranching.ActiveLand", ranch, "ActiveLand", fatal: false);
+                    CheckTypeMethod(report, "Ranching.ActiveRanchingLand.PurchaseLand", "ActiveRanchingLand", "PurchaseLand");
+                    CheckTypeMethod(report, "Ranching.ActiveRanchingLand.BuildEnclosure", "ActiveRanchingLand", "BuildEnclosure");
+                    CheckTypeMethod(report, "Ranching.ActiveRanchingEnclosure.UpgradeTo", "ActiveRanchingEnclosure", "UpgradeTo");
+                    CheckTypeMethod(report, "Ranching.ActiveRanchingEnclosure.PurchaseEnclosureUpgrade", "ActiveRanchingEnclosure", "PurchaseEnclosureUpgrade");
+                });
+
+                CheckSubsystem(report, "Hunting", () =>
+                {
+                    var hunt = Bridge.FindComponent(game, "MelvorBase:Hunting", "Action");
+                    CheckProp(report, "Hunting.Action.Animals", hunt, "Animals", fatal: false);
+                    CheckMethod(report, "Hunting.Action.SelectAnimal", hunt, "SelectAnimal", fatal: false);
+                    CheckMethod(report, "Hunting.Action.StartTracking", hunt, "StartTracking", fatal: false);
+                    CheckTypeMethod(report, "Hunting.ActiveHuntingAnimal.SelectTrap", "ActiveHuntingAnimal", "SelectTrap");
+                    CheckTypeMethod(report, "Hunting.ActiveHuntingAnimal.EnableTrapless", "ActiveHuntingAnimal", "EnableTrapless");
+                    CheckTypeMethod(report, "Hunting.ActiveHuntingAnimal.ToggleBaitUsage", "ActiveHuntingAnimal", "ToggleBaitUsage");
                 });
 
                 CheckSubsystem(report, "MasteryGuild", () =>
@@ -311,6 +326,24 @@ namespace Melvor2Bridge
             var candidates = t.GetMethods(BindingFlags.Instance | BindingFlags.Public)
                 .Where(m => !m.IsSpecialName).Select(m => m.Name).Distinct().OrderBy(x => x).Take(25).ToList();
             AddFail(report, checkName, $"method '{methodName}' missing on type {t.FullName}", candidates, fatal);
+        }
+
+        private static void CheckTypeMethod(CompatReport report, string checkName, string simpleTypeName, string methodName)
+        {
+            var t = Bridge.FindGameType(simpleTypeName);
+            if (t == null)
+            {
+                AddFail(report, checkName, $"type '{simpleTypeName}' not found in game assembly", null, false);
+                return;
+            }
+            if (t.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Any(m => m.Name == methodName))
+            {
+                report.PassedChecks.Add(checkName);
+                return;
+            }
+            var candidates = t.GetMethods(BindingFlags.Instance | BindingFlags.Public)
+                .Where(m => !m.IsSpecialName).Select(m => m.Name).Distinct().OrderBy(x => x).Take(25).ToList();
+            AddFail(report, checkName, $"method '{methodName}' missing on type {t.FullName}", candidates, false);
         }
 
         private static void CheckEvent(CompatReport report, string checkName, object obj, string eventName, bool fatal)

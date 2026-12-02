@@ -1,12 +1,12 @@
 {
   "name": "Melvor2-MCP",
-  "release_version": "V0.0.3-0117a",
-  "mcp_version": "0.0.3",
-  "game_version": "v0.11.7-alpha",
-  "game_version_code": "0117a",
-  "bridge_version": "2.3.0",
+  "release_version": "V0.0.4-0118a",
+  "mcp_version": "0.0.4",
+  "game_version": "v0.11.8-alpha",
+  "game_version_code": "0118a",
+  "bridge_version": "2.4.0",
   "godot_version": "4.7.2",
-  "save_version": "32",
+  "save_version": "33",
   "platform": "Windows x86_64 (Steam Early Access)",
-  "released_at": "2026-11-29"
+  "released_at": "2026-12-02"
 }

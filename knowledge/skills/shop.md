@@ -483,7 +483,7 @@
 | `MelvorBase:BasicSnare` | Basic Snare | 20 Gold Pieces | ∞ | Basic Snare | MasteryRank:SkilledHunter |
 | `MelvorBase:BasicSpiritBox` | Basic Spirit Box | 1,000 Gold Pieces | ∞ | Basic Spirit Box | MasteryRank:SkilledHunter |
 
-## HuntingTools (`HuntingTools`)
+## Hunting Tools (`HuntingTools`)
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|

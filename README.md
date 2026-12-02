@@ -6,9 +6,9 @@
 
 > **给 Melvor Idle 2 装上 AI 自主大脑** — 完整 MCP（Model Context Protocol）连接器、全离线知识库提取引擎、内置自主计划队列调度器与「羊皮手账 / 暗墨黄铜」双主题可视化监控面板。
 >
-> **Release Version**: `V0.0.3-0117a` · **[前往 Releases 下载压缩包](../../releases/tag/V0.0.3-0117a)**
-> - **MCP 插件版本**：`V0.0.3`（共 28 个 MCP 工具 · 内置游戏桥接 `v2.3.0`）
-> - **适配游戏版本**：`Melvor Idle 2 v0.11.7-alpha`（代号 `0117a`，Godot 4.7.2 + .NET 10 / `SaveVersion 32`，Steam Early Access Windows x64）
+> **Release Version**: `V0.0.4-0118a` · **[前往 Releases 下载压缩包](../../releases/tag/V0.0.4-0118a)**
+> - **MCP 插件版本**：`V0.0.4`（共 28 个 MCP 工具 · 内置游戏桥接 `v2.4.0`）
+> - **适配游戏版本**：`Melvor Idle 2 v0.11.8-alpha`（代号 `0118a`，Godot 4.7.2 + .NET 10 / `SaveVersion 33`，Steam Early Access Windows x64）
 
 ---
 
@@ -18,12 +18,12 @@
    - 直接解析 `Melvor2.exe` 内嵌 Godot PCK 中的 `MelvorBase.json` 与 `zh_CN.po` / `en_GB.po`，1 秒生成全量游戏知识库：
      - **1,811 件物品**（售价、装备属性、食物回血、工具带、开箱/埋葬）
      - **37 个主线/支线任务**（Act 1/2 前置、步骤目标、提交材料与奖励）
-     - **25 技能专精公会（Mastery Guild）**：3,251 个专精任务（全 35 类目标 + 7 类结构化条件）与 150 项段位加成 + 42 套装备套装与图鉴/劫案
+     - **25 技能专精公会（Mastery Guild）**：3,253 个专精任务（全 35 类目标 + 7 类结构化条件）与 150 项段位加成 + 42 套装备套装与图鉴/劫案
      - **占星与灵巧完整索引**：12 星座 240 占星节点与知识阈值、370 灵巧障碍 Max Hit 与捷径、175 个 `ToolbeltSlot` ID
      - **499 件商店商品**（真实价格、限购与解锁条件）
      - **64 战区 / 14 地下城 / 192 敌人掉落表 / 48 法术 / 41 祷告 / 10 屠魔大师 / 战斗附魔与元素克制**
-     - **25 项全技能配方**与 **519 条跨系统物品流转关系**
-   - 内置 `.NET BrotliStream` 解压器（`SaveDecompress.exe`），完整支持 `SaveVersion 32`，游戏关闭时也能解析 `.sav` 存档中的技能/XP、仓库、货币、任务进度、**25 技能专精公会进度**、占星节点、统计/战斗生命、装备、工具带、食物、宠物、生火篝火、敏捷技巧与屠魔任务。
+     - **25 项全技能配方**（含生火 Blessed Cores、29 种狩猎陷阱、牧场土地/围栏/升级）与 **545 条跨系统物品流转关系**
+   - 内置 `.NET BrotliStream` 解压器（`SaveDecompress.exe`），完整支持 `SaveVersion 32–33`，游戏关闭时也能解析 `.sav` 存档中的技能/XP、仓库、货币、任务进度、**25 技能专精公会进度**、占星节点、统计/战斗生命、装备、工具带、食物、宠物、生火篝火、敏捷技巧与屠魔任务。
    - 支持中英文双语模糊检索（`search_knowledge`），防止 AI 编造游戏内部 ID。
 
 2. **内置自主计划队列调度器（Autonomous Plan Scheduler）**
@@ -32,8 +32,8 @@
    - **支持离线提交**：游戏关闭时提交计划会写入 `%APPDATA%\Games By Malcs\Melvor Idle 2\melvor2_plan.json`，下次启动进档自动开跑。
    - **多重安全护卫 & 主动智能自动进食（Proactive Auto-Eat）**：玩家手动切换技能时自动暂停礼让（`pause_on_manual_override`）；灵巧赛道启动前自动校验 Max Hit 并预补血，扣血当帧即时自动进食维持安全血线；战斗/偷窃/灵巧缺粮或补血失败时立刻安全停战/停步并暂停计划（`safety.min_food_qty`）。
 
-3. **30+ 项全游戏实时操控（Live Bridge）**
-   - 覆盖全部采集/工匠/支援技能、战斗选怪/地下城/吃食/换装/工具带/Loadout/法术/祷告/姿态/屠魔、商店购买、仓库卖货/开箱/埋骨/升级、主支线提交领奖、农耕与牧场一键维护等。
+3. **40+ 项全游戏实时操控（Live Bridge）**
+   - 覆盖全部采集/工匠/支援技能（含狩猎陷阱/诱饵/无陷阱切换）、战斗选怪/地下城/吃食/换装/工具带/Loadout/法术/祷告/姿态/屠魔、商店购买、仓库卖货/开箱/埋骨/升级、主支线提交领奖、农耕全套与牧场购地/建围栏/升阶/围栏升级/买卖动物/一键维护等。
    - 零模拟键鼠点击，原生主线程封送执行，且具备采集防重复 toggle 误关保护。
 
 4. **双模式「羊皮手账 / 暗墨黄铜」双主题可视化调度监控面板**
@@ -50,12 +50,12 @@
 
 ### 环境要求
 - Windows 10/11 (x64)
-- Steam 版 **Melvor Idle 2**（当前适配 `v0.11.7-alpha`）
+- Steam 版 **Melvor Idle 2**（当前适配 `v0.11.8-alpha`）
 - **Python 3.10+**（安装时勾选 *Add python.exe to PATH*）
 - 预编译的桥接 DLL 与存档解压器已随包附带，**普通玩家无需安装 .NET SDK 或 MinGW GCC**。
 
 ### 第一步：解压并运行一键配置脚本
-将压缩包解压到任意目录（例如 `D:\Tools\Melvor2-MCP-V0.0.3-0117a`），**先关闭游戏**，在该目录打开 PowerShell 运行：
+将压缩包解压到任意目录（例如 `D:\Tools\Melvor2-MCP-V0.0.4-0118a`），**先关闭游戏**，在该目录打开 PowerShell 运行：
 
 ```powershell
 .\Setup.ps1
@@ -83,9 +83,9 @@
 {
   "mcpServers": {
     "melvor-idle-2": {
-      "command": "D:\\Tools\\Melvor2-MCP-V0.0.3-0117a\\.venv\\Scripts\\python.exe",
+      "command": "D:\\Tools\\Melvor2-MCP-V0.0.4-0118a\\.venv\\Scripts\\python.exe",
       "args": ["-m", "melvor2_mcp"],
-      "cwd": "D:\\Tools\\Melvor2-MCP-V0.0.3-0117a",
+      "cwd": "D:\\Tools\\Melvor2-MCP-V0.0.4-0118a",
       "env": {
         "MELVOR2_BRIDGE_PORT": "17817"
       }
@@ -126,5 +126,5 @@
 ## 卸载与免责声明
 
 - **无痕卸载**：关闭游戏后运行 `.\bridge\UninstallBridge.ps1`（或在 Steam 中对 Melvor Idle 2 执行「验证游戏文件的完整性」），即可完全恢复原始 `hostfxr.dll` 并移除桥接文件。
-- **兼容性提示**：Melvor Idle 2 处于 Early Access 快速迭代期，本发布包版本 `V0.0.3-0117a` 针对游戏 `v0.11.7-alpha` 验证通过。游戏大版本更新后，如面板顶部「EA 兼容诊断」提示降级，请查看 `%APPDATA%\Games By Malcs\Melvor Idle 2\logs\melvor2_compat_report.json` 并关注插件后续适配版本。
+- **兼容性提示**：Melvor Idle 2 处于 Early Access 快速迭代期，本发布包版本 `V0.0.4-0118a` 针对游戏 `v0.11.8-alpha` 验证通过。游戏大版本更新后，如面板顶部「EA 兼容诊断」提示降级，请查看 `%APPDATA%\Games By Malcs\Melvor Idle 2\logs\melvor2_compat_report.json` 并关注插件后续适配版本。
 - 本工具仅供单机学习研究与个人辅助体验使用，不附带任何游戏受版权保护的原始资源文件（`MelvorBase.json` 与语言包由脚本从玩家本机合法拥有的 `Melvor2.exe` 本地提取）。

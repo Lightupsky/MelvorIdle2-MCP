@@ -1,6 +1,6 @@
 # Melvor Idle 2 技能专精公会（Mastery Guild）与专精任务总览
 
-> 离线提取自 `MelvorBase.json`：覆盖全部 **25 项技能**、**3,403 个专精任务**、**175 个专精段位**与 **150 项永久段位加成**。
+> 离线提取自 `MelvorBase.json`：覆盖全部 **25 项技能**、**3,405 个专精任务**、**175 个专精段位**与 **150 项永久段位加成**。
 > **核心规划价值**：
 > - 难度与点数：`Novice` (1pt) · `Easy` (2pt) · `Adept` (3pt) · `Intermediate` (5pt) · `Hard` (8pt) · `Expert` (12pt)
 > - 段位阈值：Rank 1 (0%) → **Rank 2 (5%：几乎所有技能永久 +10% XP!)** → **Rank 3 (10%：核心效率质变，如采矿+5%双倍/烹饪+30熟练度/伐木+10%双倍伤害)** → **Rank 4 (20%：关键解锁)** → **Rank 5 (40%：额外工具带槽位 + 10% XP)** → Rank 6 (65%) → Rank 7 (100%)
@@ -12,7 +12,7 @@
 |---|---|---|---|---|---|---|
 | **Agility** | 72 | 280 | (14pt) Agility.PercentXPGained +10.0% | (28pt) Agility.SkipObstacleChance +5.0% | (56pt) Coming Soon | (112pt) Agility.PercentXPGained +10.0%; Unlocks an extra Toolbelt Slot for this Skill |
 | **Astrology** | 135 | 569 | (28pt) Astrology.PercentXPGained +10.0% | (57pt) Astrology.PercentEventChance +25.0%, Astrology.PercentEventChance +25.0% | (114pt) You gain the ability to observe rare Aurora events while training Combat or Non-Combat Skills, excluding Farming and Ranching. | (228pt) Astrology.PercentXPGained +10.0%; Unlocks an extra Toolbelt Slot for this Skill |
-| **Attack** | 159 | 543 | (27pt) Attack.PercentXPGained +10.0% | (54pt) Combat.PercentCombatStatValue(StabAttackBonus) +8.0%, Combat.PercentCombatStatValue(SlashAttackBonus) +8.0%, Combat.PercentCombatStatValue(CrushAttackBonus) +8.0%, Combat.PercentCombatStatValue(BlockAttackBonus) +8.0% | (109pt) Combat.PercentEvasionRating -10.0%, Combat.PercentEvasionRating -10.0% | (217pt) Attack.PercentXPGained +10.0%, Combat.MinHitBasedOnMaxHit(Melee) +0.05 |
+| **Attack** | 160 | 551 | (28pt) Attack.PercentXPGained +10.0% | (55pt) Combat.PercentCombatStatValue(StabAttackBonus) +8.0%, Combat.PercentCombatStatValue(SlashAttackBonus) +8.0%, Combat.PercentCombatStatValue(CrushAttackBonus) +8.0%, Combat.PercentCombatStatValue(BlockAttackBonus) +8.0% | (110pt) Combat.PercentEvasionRating -10.0%, Combat.PercentEvasionRating -10.0% | (220pt) Attack.PercentXPGained +10.0%, Combat.MinHitBasedOnMaxHit(Melee) +0.05 |
 | **Beastcrafting** | 111 | 347 | (17pt) Beastcrafting.PercentXPGained +10.0% | (35pt) Beastcrafting.DoublingChance +5.0%, Beastcrafting.PreservationChance +3.0% | (69pt) Coming Soon | (139pt) Beastcrafting.PercentXPGained +10.0%; Unlocks an extra Toolbelt Slot for this Skill |
 | **Cooking** | 144 | 440 | (22pt) Cooking.PercentXPGained +10.0% | (44pt) Cooking.FlatProficiency +30 | (88pt) Recipe Bases can now be purchased from the [img height=1.25em]res://Assets/Icons/Shop_64.png Shop. | (176pt) Cooking.PercentXPGained +10.0%; Unlocks an extra Toolbelt Slot for this Skill |
 | **Crafting** | 133 | 375 | (19pt) Crafting.PercentXPGained +10.0% | (38pt) Crafting.FlatProductQuantity(LeatherTanning) +1 | (75pt) Unlocks Cedric's Crafting Counter in the [img height=1.25em]res://Assets/Icons/Shop_64.png Shop (Crafting) | (150pt) Crafting.PercentXPGained +10.0%; Unlocks an extra Toolbelt Slot for this Skill Unlocks Tan's Tanning Emporium in the [img height=1.25em]res://Assets/Icons/Shop_64.png Shop (Crafting) |
@@ -33,10 +33,10 @@
 | **Slayer** | 103 | 348 | (17pt) Slayer.PercentXPGained +10.0% | (35pt) Combat.PercentMaxHit +8.0% | (70pt) (COMING SOON) You gain access to Superior Slayer Enemies which grant much larger Slayer rewards. | (139pt) Slayer.PercentXPGained +10.0%; All Slayer Masters gain an extra Task Blocking slot. Another bonus coming soon. |
 | **Smithing** | 86 | 294 | (15pt) Smithing.PercentXPGained +10.0% | (29pt) Smithing.DoublingChance +5.0%, Smithing.PreservationChance +5.0% | (59pt) Coming Soon | (118pt) Smithing.PercentXPGained +10.0%, Smithing.PercentInterval(Smelting) -20.0%; Unlocks an extra Toolbelt Slot for this Skill |
 | **Strength** | 135 | 393 | (20pt) Strength.PercentXPGained +10.0% | (39pt) Combat.PercentCombatStatValue(MeleeStrengthBonus) +6.0%, Combat.PercentCombatStatValue(RangedStrengthBonus) +6.0% | (79pt) Combat.PercentCombatStatValue(Armour) -10.0%, Combat.PercentCombatStatValue(Armour) -10.0% | (157pt) Strength.PercentXPGained +10.0%, Combat.PercentPowerRating(Melee) +15.0%, Combat.PercentPowerRating(Ranged) +15.0% |
-| **Thieving** | 170 | 526 | (26pt) Thieving.PercentXPGained +10.0% | (53pt) Thieving.FlatStealth +60 | (105pt) Thieving.FlatFortune +40, Thieving.PercentRareLootChance +50.0% | (210pt) Thieving.PercentXPGained +10.0%; Unlocks an extra Toolbelt Slot for this Skill |
+| **Thieving** | 171 | 529 | (26pt) Thieving.PercentXPGained +10.0% | (53pt) Thieving.FlatStealth +60 | (106pt) Thieving.FlatFortune +40, Thieving.PercentRareLootChance +50.0% | (212pt) Thieving.PercentXPGained +10.0%; Unlocks an extra Toolbelt Slot for this Skill |
 | **Woodcutting** | 113 | 413 | (21pt) Woodcutting.PercentXPGained +10.0% | (41pt) Woodcutting.DoubleDamageChance +10.0% | (83pt) Woodcutting.FlatOnHitItemQuantity(BirdNest) +1, Woodcutting.FlatOnHitItemQuantity(EagleNest) +1 | (165pt) Woodcutting.PercentXPGained +10.0%, Woodcutting.PercentMaxHealth -20.0%; Unlocks an extra Toolbelt Slot for this Skill |
 
-## 各技能速刷专精任务示例（Novice / Easy，完整 3,403 项请调用 `get_mastery_tasks`）
+## 各技能速刷专精任务示例（Novice / Easy，完整 3,405 项请调用 `get_mastery_tasks`）
 
 ### Agility（共 72 任务 / 280 点，Rank 2 需 14 点，Rank 3 需 28 点）
 
@@ -64,7 +64,7 @@
 - `[Novice +1pt]` 条件:占星 Ameria 解锁次节点 ≥ 2 (`AstrologyTask39`)
 - `[Novice +1pt]` 条件:占星 Ceedyr 解锁次节点 ≥ 2 (`AstrologyTask47`)
 
-### Attack（共 159 任务 / 543 点，Rank 2 需 27 点，Rank 3 需 54 点）
+### Attack（共 160 任务 / 551 点，Rank 2 需 28 点，Rank 3 需 55 点）
 
 - `[Novice +1pt]` 装备物品 Amulet of Melee (`AmuletOfMelee`) (`AttackTask144`)
 - `[Novice +1pt]` 条件:Attack Lv.10 (`AttackTask3`)
@@ -337,18 +337,18 @@
 - `[Novice +1pt]` 单次命中伤害 ≥ 630 共 50 次（战斗等级 ≥ 91 的敌人，架势 Crush） (`StrengthTask87`)
 - `[Novice +1pt]` 单次命中伤害 ≥ 140 共 50 次（战斗等级 ≥ 1 的敌人，架势 Powerful） (`StrengthTask92`)
 
-### Thieving（共 170 任务 / 526 点，Rank 2 需 26 点，Rank 3 需 53 点）
+### Thieving（共 171 任务 / 529 点，Rank 2 需 26 点，Rank 3 需 53 点）
 
+- `[Novice +1pt]` 条件:ThievingItemGained: 1× Experimenter Book (`ThievingTask103`)
+- `[Novice +1pt]` 条件:ThievingItemGained: 1× Forbidden Grimoire (`ThievingTask108`)
+- `[Novice +1pt]` 条件:ThievingItemGained: 1× Gold Quiver (`ThievingTask119`)
+- `[Novice +1pt]` 条件:ThievingItemGained: 1× Jewelled Necklace (`ThievingTask125`)
+- `[Novice +1pt]` 条件:ThievingItemGained: 1× Commoner Shoes (`ThievingTask127`)
+- `[Novice +1pt]` 条件:ThievingItemGained: 200× Ancient Stone Splint (`ThievingTask134`)
+- `[Novice +1pt]` 条件:ThievingItemGained: 10× Gemstone Fragment (`ThievingTask137`)
+- `[Novice +1pt]` 条件:ThievingItemGained: 1× Beastcrafters Knife (`ThievingTask147`)
 - `[Novice +1pt]` 条件:Thieving Lv.10 (`ThievingTask7`)
-- `[Novice +1pt]` 通过 Thieving 获取 1× Experimenter Book (`ThievingTask103`)
-- `[Novice +1pt]` 通过 Thieving 获取 1× Forbidden Grimoire (`ThievingTask108`)
-- `[Novice +1pt]` 通过 Thieving 获取 1× Gold Quiver (`ThievingTask119`)
-- `[Novice +1pt]` 通过 Thieving 获取 1× Jewelled Necklace (`ThievingTask125`)
-- `[Novice +1pt]` 通过 Thieving 获取 1× Commoner Shoes (`ThievingTask127`)
-- `[Novice +1pt]` 通过 Thieving 获取 1× Beastcrafters Knife (`ThievingTask147`)
-- `[Novice +1pt]` 通过 Thieving 获取 1× Thug Armband (`ThievingTask90`)
-- `[Novice +1pt]` 通过 Thieving 获取 1× Thug Chief Ring (`ThievingTask91`)
-- `[Novice +1pt]` 通过 Thieving 获取 1× Ranchers Belt (`ThievingTask98`)
+- `[Novice +1pt]` 条件:ThievingItemGained: 1× Thug Armband (`ThievingTask90`)
 
 ### Woodcutting（共 113 任务 / 413 点，Rank 2 需 21 点，Rank 3 需 41 点）
 

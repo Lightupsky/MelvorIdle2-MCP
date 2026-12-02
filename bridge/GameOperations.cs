@@ -63,6 +63,9 @@ namespace Melvor2Bridge
                 case "firemaking_bonfire_upgrade": return OpBonfireUpgrade(game);
                 case "astrology_unlock_node": return OpAstrologyUnlockNode(game, p);
                 case "agility_create_shortcut": return OpAgilityShortcut(game, p);
+                case "hunting_select_trap": return OpHuntingSelectTrap(game, p);
+                case "hunting_toggle_bait": return OpHuntingToggleBait(game, p);
+                case "hunting_toggle_trapless": return OpHuntingToggleTrapless(game, p);
 
                 // --- Combat / Equipment / Loadouts / Slayer ---
                 case "combat_fight": return OpCombatFight(game, p);
@@ -101,7 +104,14 @@ namespace Melvor2Bridge
                 case "farming_purchase_plots": return OpFarmingPurchasePlots(game, p);
                 case "farming_grain_mill": return OpFarmingGrainMill(game, p);
                 case "ranching_maintain": return OpRanchingMaintain(game, p);
+                case "ranching_buy_land": return OpRanchingBuyLand(game, p);
+                case "ranching_buy_enclosure": return OpRanchingBuyEnclosure(game, p);
+                case "ranching_upgrade_enclosure": return OpRanchingUpgradeEnclosure(game, p);
+                case "ranching_remove_enclosure": return OpRanchingRemoveEnclosure(game, p);
+                case "ranching_buy_enclosure_upgrade": return OpRanchingBuyEnclosureUpgrade(game, p);
                 case "ranching_buy_animal": return OpRanchingBuyAnimal(game, p);
+                case "ranching_sell_animal": return OpRanchingSellAnimal(game, p);
+                case "ranching_toggle_autobuy": return OpRanchingToggleAutobuy(game, p);
                 case "ranching_toggle_treat": return OpRanchingToggleTreat(game, p);
 
                 default:
@@ -139,6 +149,18 @@ namespace Melvor2Bridge
                 if (alreadyStarted && normRecipe != null
                     && string.Equals(curDescId, normRecipe, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (typeName == "HuntingActionComponent" && HasHuntingSetupOverrides(p))
+                    {
+                        var curAnimalObj = Bridge.Prop(action, "CurrentAnimal") ?? FindOption(action, normRecipe);
+                        var prepErr = ApplyHuntingSetupOnMain(game, action, curAnimalObj, p);
+                        if (prepErr != null) return prepErr;
+                        var resDict = BuildHuntingSetupResult(game, action, curAnimalObj);
+                        resDict["started"] = true;
+                        resDict["already_running"] = true;
+                        resDict["entity"] = entityId;
+                        resDict["recipe"] = normRecipe;
+                        return resDict;
+                    }
                     return new Dictionary<string, object>
                     {
                         ["ok"] = true,
@@ -171,13 +193,33 @@ namespace Melvor2Bridge
                         else action.GetType().GetMethod("TryStop", Type.EmptyTypes)?.Invoke(action, null);
                     }
 
-                    // Special case: Hunting -> SelectAnimal + StartTracking
+                    // Special case: Hunting -> apply optional trap/bait/trapless, then SelectAnimal + StartTracking
                     if (typeName == "HuntingActionComponent")
                     {
+                        var setupErr = ApplyHuntingSetupOnMain(game, action, option, p);
+                        if (setupErr != null) return setupErr;
+
+                        var animalData = Bridge.Prop(option, "Animal");
+                        var animalReqs = Bridge.Prop(animalData, "Requirements");
+                        if (animalReqs != null && !(Bridge.Prop(animalReqs, "AreMet") is bool rm && rm))
+                            return Err($"requirements not met for hunting animal {normRecipe}");
+
+                        var canTrack = action.GetType().GetMethod("CanTrackAnimal")?.Invoke(action, new[] { option });
+                        if (canTrack is bool ct && !ct)
+                        {
+                            var selTrap = Bridge.Prop(option, "SelectedTrap");
+                            var selTrapId = Bridge.Prop(selTrap, "Id")?.ToString();
+                            int trapQty = selTrapId != null ? Bridge.GetBankItemQuantity(game, selTrapId) : 0;
+                            return Err($"cannot hunt {normRecipe}: no usable trap selected (selected_trap={selTrapId ?? "none"}, qty={trapQty}, trapless={Bridge.Prop(option, "TraplessEnabled")}). Select a trap via 'trap' param or hunting_select_trap.");
+                        }
+
                         var sel = action.GetType().GetMethod("SelectAnimal");
                         sel?.Invoke(action, new[] { option });
-                        var st = action.GetType().GetMethod("StartTracking");
-                        st?.Invoke(action, null);
+                        // StartTracking() toggles OFF if SelectedAnimal == CurrentAnimal, so guard with ReferenceEquals
+                        if (ReferenceEquals(Bridge.Prop(action, "CurrentAnimal"), option))
+                            action.GetType().GetMethod("TryStart", Type.EmptyTypes)?.Invoke(action, null);
+                        else
+                            action.GetType().GetMethod("StartTracking")?.Invoke(action, null);
                     }
                     // Special case: Thieving -> TryStartActiveRecipe
                     else if (typeName == "ThievingActionComponent")
@@ -359,6 +401,216 @@ namespace Melvor2Bridge
                     }
                 }
                 return Err($"obstacle not found in course {courseId}: {obstacleId}");
+            });
+        }
+
+        private static bool HasHuntingSetupOverrides(JsonElement p)
+        {
+            if (p.ValueKind != JsonValueKind.Object) return false;
+            return p.TryGetProperty("trap", out _)
+                || p.TryGetProperty("trapless", out _)
+                || p.TryGetProperty("use_bait", out _)
+                || p.TryGetProperty("auto_swap", out _);
+        }
+
+        private static object ResolveHuntingAnimal(object action, string animalId, out string error)
+        {
+            error = null;
+            if (!string.IsNullOrWhiteSpace(animalId))
+            {
+                var found = FindOption(action, Bridge.NormalizeId(animalId));
+                if (found == null) error = $"hunting animal not found: {animalId}";
+                return found;
+            }
+            var cur = Bridge.Prop(action, "SelectedAnimal") ?? Bridge.Prop(action, "CurrentAnimal");
+            if (cur == null) error = "no hunting animal specified and none currently selected";
+            return cur;
+        }
+
+        private static Dictionary<string, object> ApplyHuntingSetupOnMain(object game, object action, object activeAnimal, JsonElement p)
+        {
+            if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("auto_swap", out var pas)
+                && (pas.ValueKind == JsonValueKind.True || pas.ValueKind == JsonValueKind.False))
+            {
+                action.GetType().GetProperty("AutoSwapToNextTrap")?.SetValue(action, pas.GetBoolean());
+            }
+
+            if (activeAnimal == null) return null;
+
+            bool? traplessOpt = null;
+            if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("trapless", out var ptl)
+                && (ptl.ValueKind == JsonValueKind.True || ptl.ValueKind == JsonValueKind.False))
+                traplessOpt = ptl.GetBoolean();
+
+            string trapId = GetStr(p, "trap");
+            if (traplessOpt == true)
+            {
+                var animalData = Bridge.Prop(activeAnimal, "Animal");
+                if (!(Bridge.Prop(animalData, "EnableTrapless") is bool sup && sup))
+                    return Err($"animal {Bridge.Prop(animalData, "Id")} does not support trapless hunting");
+                var tlReqs = Bridge.Prop(animalData, "TraplessRequirements");
+                if (tlReqs != null && !(Bridge.Prop(tlReqs, "AreMet") is bool met && met))
+                    return Err($"trapless requirements not met for {Bridge.Prop(animalData, "Id")}");
+                activeAnimal.GetType().GetMethod("EnableTrapless")?.Invoke(activeAnimal, null);
+            }
+            else if (!string.IsNullOrWhiteSpace(trapId))
+            {
+                var trapItem = Bridge.LookupDataObject(game, "Item", trapId);
+                if (trapItem == null) return Err($"trap item not found: {trapId}");
+
+                var compat = new List<string>();
+                bool isCompat = false;
+                if (Bridge.Prop(activeAnimal, "CompatibleTraps") is IEnumerable ctEnum)
+                {
+                    foreach (var ct in ctEnum)
+                    {
+                        var cid = Bridge.Prop(ct, "Id")?.ToString();
+                        if (cid != null) compat.Add(cid);
+                        if (ReferenceEquals(ct, trapItem) || string.Equals(cid, Bridge.Prop(trapItem, "Id")?.ToString(), StringComparison.OrdinalIgnoreCase))
+                            isCompat = true;
+                    }
+                }
+                if (!isCompat)
+                    return Err($"trap {Bridge.NormalizeId(trapId)} is not compatible with {Bridge.Prop(Bridge.Prop(activeAnimal, "Animal"), "Id")}; compatible=[{string.Join(", ", compat)}]");
+
+                // ActiveHuntingAnimal.SelectTrap silently returns when TraplessEnabled is true
+                if (Bridge.Prop(activeAnimal, "TraplessEnabled") is bool tle && tle)
+                    activeAnimal.GetType().GetMethod("DisableTrapless")?.Invoke(activeAnimal, null);
+
+                activeAnimal.GetType().GetMethod("SelectTrap")?.Invoke(activeAnimal, new[] { trapItem });
+            }
+            else if (traplessOpt == false)
+            {
+                activeAnimal.GetType().GetMethod("DisableTrapless")?.Invoke(activeAnimal, null);
+            }
+
+            if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("use_bait", out var pub)
+                && (pub.ValueKind == JsonValueKind.True || pub.ValueKind == JsonValueKind.False))
+            {
+                bool wantBait = pub.GetBoolean();
+                var animalData = Bridge.Prop(activeAnimal, "Animal");
+                var prefBait = Bridge.Prop(animalData, "PreferredBait");
+                if (wantBait)
+                {
+                    if (prefBait == null)
+                        return Err($"animal {Bridge.Prop(animalData, "Id")} has no preferred bait");
+                    var baitId = Bridge.Prop(prefBait, "Id")?.ToString();
+                    int baitQty = baitId != null ? Bridge.GetBankItemQuantity(game, baitId) : 0;
+                    if (baitQty <= 0)
+                        return Err($"cannot enable bait: 0x {baitId} in bank");
+                }
+                activeAnimal.GetType().GetMethod("ToggleBaitUsage")?.Invoke(activeAnimal, new object[] { wantBait });
+            }
+
+            return null;
+        }
+
+        private static Dictionary<string, object> BuildHuntingSetupResult(object game, object action, object activeAnimal)
+        {
+            var animalData = Bridge.Prop(activeAnimal, "Animal");
+            var selTrap = Bridge.Prop(activeAnimal, "SelectedTrap");
+            var selTrapId = Bridge.Prop(selTrap, "Id")?.ToString();
+            var prefBait = Bridge.Prop(animalData, "PreferredBait");
+            var prefBaitId = Bridge.Prop(prefBait, "Id")?.ToString();
+            var compatList = new List<Dictionary<string, object>>();
+            if (Bridge.Prop(activeAnimal, "CompatibleTraps") is IEnumerable ctEnum)
+            {
+                foreach (var ct in ctEnum)
+                {
+                    var cid = Bridge.Prop(ct, "Id")?.ToString();
+                    compatList.Add(new Dictionary<string, object>
+                    {
+                        ["id"] = cid,
+                        ["name"] = Bridge.NameOf(ct),
+                        ["quantity"] = cid != null ? Bridge.GetBankItemQuantity(game, cid) : 0
+                    });
+                }
+            }
+            return new Dictionary<string, object>
+            {
+                ["ok"] = true,
+                ["animal"] = Bridge.Prop(animalData, "Id")?.ToString(),
+                ["selected_trap"] = selTrapId,
+                ["selected_trap_name"] = Bridge.NameOf(selTrap),
+                ["selected_trap_qty"] = selTrapId != null ? Bridge.GetBankItemQuantity(game, selTrapId) : 0,
+                ["trapless_enabled"] = Bridge.Prop(activeAnimal, "TraplessEnabled"),
+                ["use_bait"] = Bridge.Prop(activeAnimal, "UseBait"),
+                ["preferred_bait"] = prefBaitId,
+                ["preferred_bait_qty"] = prefBaitId != null ? Bridge.GetBankItemQuantity(game, prefBaitId) : 0,
+                ["auto_swap_to_next_trap"] = Bridge.Prop(action, "AutoSwapToNextTrap"),
+                ["compatible_traps"] = compatList
+            };
+        }
+
+        private static Dictionary<string, object> OpHuntingSelectTrap(object game, JsonElement p)
+        {
+            var action = Bridge.FindComponent(game, "MelvorBase:Hunting", "Action");
+            if (action == null) return Err("HuntingActionComponent not found");
+            var activeAnimal = ResolveHuntingAnimal(action, GetStr(p, "animal"), out var err);
+            if (activeAnimal == null) return Err(err);
+
+            if (string.IsNullOrWhiteSpace(GetStr(p, "trap"))
+                && !(p.ValueKind == JsonValueKind.Object && p.TryGetProperty("trapless", out _))
+                && !(p.ValueKind == JsonValueKind.Object && p.TryGetProperty("auto_swap", out _)))
+                return Err("hunting_select_trap requires 'trap' (item id) or 'trapless' / 'auto_swap'");
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                var applyErr = ApplyHuntingSetupOnMain(game, action, activeAnimal, p);
+                if (applyErr != null) return applyErr;
+                return BuildHuntingSetupResult(game, action, activeAnimal);
+            });
+        }
+
+        private static Dictionary<string, object> OpHuntingToggleBait(object game, JsonElement p)
+        {
+            var action = Bridge.FindComponent(game, "MelvorBase:Hunting", "Action");
+            if (action == null) return Err("HuntingActionComponent not found");
+            var activeAnimal = ResolveHuntingAnimal(action, GetStr(p, "animal"), out var err);
+            if (activeAnimal == null) return Err(err);
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                bool cur = Bridge.Prop(activeAnimal, "UseBait") is bool b && b;
+                bool desired = GetBool(p, "use_bait", !cur);
+                var animalData = Bridge.Prop(activeAnimal, "Animal");
+                var prefBait = Bridge.Prop(animalData, "PreferredBait");
+                if (prefBait == null)
+                    return Err($"animal {Bridge.Prop(animalData, "Id")} has no preferred bait");
+                var baitId = Bridge.Prop(prefBait, "Id")?.ToString();
+                if (desired && (baitId == null || Bridge.GetBankItemQuantity(game, baitId) <= 0))
+                    return Err($"cannot enable bait: 0x {baitId} in bank");
+                activeAnimal.GetType().GetMethod("ToggleBaitUsage")?.Invoke(activeAnimal, new object[] { desired });
+                return BuildHuntingSetupResult(game, action, activeAnimal);
+            });
+        }
+
+        private static Dictionary<string, object> OpHuntingToggleTrapless(object game, JsonElement p)
+        {
+            var action = Bridge.FindComponent(game, "MelvorBase:Hunting", "Action");
+            if (action == null) return Err("HuntingActionComponent not found");
+            var activeAnimal = ResolveHuntingAnimal(action, GetStr(p, "animal"), out var err);
+            if (activeAnimal == null) return Err(err);
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                bool cur = Bridge.Prop(activeAnimal, "TraplessEnabled") is bool b && b;
+                bool desired = GetBool(p, "enabled", !cur);
+                if (desired)
+                {
+                    var animalData = Bridge.Prop(activeAnimal, "Animal");
+                    if (!(Bridge.Prop(animalData, "EnableTrapless") is bool sup && sup))
+                        return Err($"animal {Bridge.Prop(animalData, "Id")} does not support trapless hunting");
+                    var tlReqs = Bridge.Prop(animalData, "TraplessRequirements");
+                    if (tlReqs != null && !(Bridge.Prop(tlReqs, "AreMet") is bool met && met))
+                        return Err($"trapless requirements not met for {Bridge.Prop(animalData, "Id")}");
+                    activeAnimal.GetType().GetMethod("EnableTrapless")?.Invoke(activeAnimal, null);
+                }
+                else
+                {
+                    activeAnimal.GetType().GetMethod("DisableTrapless")?.Invoke(activeAnimal, null);
+                }
+                return BuildHuntingSetupResult(game, action, activeAnimal);
             });
         }
 
@@ -1063,27 +1315,408 @@ namespace Melvor2Bridge
             return new Dictionary<string, object> { ["ok"] = true, ["pet"] = pet, ["repaired"] = repair, ["cured"] = cured };
         }
 
+        private static object FindRanchingLand(object ranch, string landId)
+        {
+            if (ranch == null || string.IsNullOrWhiteSpace(landId)) return null;
+            var normLand = Bridge.NormalizeId(landId);
+            foreach (var al in Bridge.EnumerateDictionaryValues(Bridge.Prop(ranch, "ActiveLand")))
+            {
+                var id = Bridge.Prop(Bridge.Prop(al, "Land"), "Id")?.ToString();
+                if (string.Equals(id, normLand, StringComparison.OrdinalIgnoreCase))
+                    return al;
+            }
+            return null;
+        }
+
+        private static bool CanAffordRanchingCosts(object ranch, object costs)
+        {
+            if (costs == null) return true;
+            var tx = ranch.GetType().GetMethod("GetBuildCostsTransaction")?.Invoke(ranch, new[] { costs });
+            if (tx == null) return true;
+            return tx.GetType().GetMethod("Validate")?.Invoke(tx, null) is bool b && b;
+        }
+
+        private static bool AreRequirementsMet(object dataObj, string reqPropName = "Requirements")
+        {
+            var reqs = Bridge.Prop(dataObj, reqPropName);
+            return reqs == null || (Bridge.Prop(reqs, "AreMet") is bool b && b);
+        }
+
+        private static Dictionary<string, object> OpRanchingBuyLand(object game, JsonElement p)
+        {
+            string landId = GetStr(p, "land");
+            if (string.IsNullOrWhiteSpace(landId)) return Err("missing 'land'");
+            var ranch = Bridge.FindComponent(game, "MelvorBase:Ranching", "Passive");
+            if (ranch == null) return Err("RanchingPassiveComponent not found");
+            var normLand = Bridge.NormalizeId(landId);
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                var al = FindRanchingLand(ranch, normLand);
+                if (al == null) return Err($"RanchingLand not found: {normLand}");
+                if (Bridge.Prop(al, "IsPurchased") is bool isp && isp)
+                    return new Dictionary<string, object> { ["ok"] = true, ["already_purchased"] = true, ["land"] = normLand };
+
+                var landData = Bridge.Prop(al, "Land");
+                if (!AreRequirementsMet(landData))
+                    return Err($"requirements not met for land {normLand}");
+                if (!CanAffordRanchingCosts(ranch, Bridge.Prop(landData, "Costs")))
+                    return Err($"cannot afford land {normLand}");
+
+                al.GetType().GetMethod("PurchaseLand")?.Invoke(al, null);
+                bool bought = Bridge.Prop(al, "IsPurchased") is bool isp2 && isp2;
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = bought,
+                    ["purchased"] = bought,
+                    ["land"] = normLand
+                };
+            });
+        }
+
+        private static Dictionary<string, object> OpRanchingBuyEnclosure(object game, JsonElement p)
+        {
+            string landId = GetStr(p, "land");
+            string encId = GetStr(p, "enclosure");
+            bool autoBuyLand = GetBool(p, "auto_buy_land", false);
+            bool replace = GetBool(p, "replace", false);
+            if (string.IsNullOrWhiteSpace(landId) || string.IsNullOrWhiteSpace(encId))
+                return Err("requires 'land' and 'enclosure'");
+
+            var ranch = Bridge.FindComponent(game, "MelvorBase:Ranching", "Passive");
+            var enclosure = Bridge.LookupDataObject(game, "RanchingEnclosure", encId);
+            if (ranch == null) return Err("RanchingPassiveComponent not found");
+            if (enclosure == null) return Err($"RanchingEnclosure not found: {encId}");
+
+            var normLand = Bridge.NormalizeId(landId);
+            var normEnc = Bridge.Prop(enclosure, "Id")?.ToString() ?? Bridge.NormalizeId(encId);
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                var al = FindRanchingLand(ranch, normLand);
+                if (al == null) return Err($"RanchingLand not found: {normLand}");
+
+                if (!(Bridge.Prop(al, "IsPurchased") is bool isp && isp))
+                {
+                    if (!autoBuyLand)
+                        return Err($"land {normLand} is not purchased yet (buy with ranching_buy_land or pass auto_buy_land=true)");
+                    var landData = Bridge.Prop(al, "Land");
+                    if (!AreRequirementsMet(landData))
+                        return Err($"requirements not met to auto-buy land {normLand}");
+                    if (!CanAffordRanchingCosts(ranch, Bridge.Prop(landData, "Costs")))
+                        return Err($"cannot afford to auto-buy land {normLand}");
+                    al.GetType().GetMethod("PurchaseLand")?.Invoke(al, null);
+                    if (!(Bridge.Prop(al, "IsPurchased") is bool isp2 && isp2))
+                        return Err($"failed to purchase land {normLand}");
+                }
+
+                var curEnc = Bridge.Prop(al, "ActiveEnclosure");
+                if (curEnc != null)
+                {
+                    var curData = Bridge.Prop(curEnc, "CurrentEnclosure");
+                    var curId = Bridge.Prop(curData, "Id")?.ToString();
+                    if (ReferenceEquals(curData, enclosure) || string.Equals(curId, normEnc, StringComparison.OrdinalIgnoreCase))
+                        return new Dictionary<string, object> { ["ok"] = true, ["already_built"] = true, ["land"] = normLand, ["enclosure"] = normEnc };
+
+                    // If target is a higher tier of the current enclosure, upgrade in-place without wiping animals!
+                    if (curEnc.GetType().GetMethod("IsUpgradeOfCurrent")?.Invoke(curEnc, new[] { enclosure }) is bool isUpg && isUpg)
+                    {
+                        if (!AreRequirementsMet(enclosure))
+                            return Err($"requirements not met to upgrade to {normEnc}");
+                        if (!CanAffordRanchingCosts(ranch, Bridge.Prop(enclosure, "Costs")))
+                            return Err($"insufficient items/currency to upgrade to {normEnc}");
+                        curEnc.GetType().GetMethod("UpgradeTo")?.Invoke(curEnc, new[] { enclosure });
+                        var afterId = Bridge.Prop(Bridge.Prop(curEnc, "CurrentEnclosure"), "Id")?.ToString();
+                        bool upgraded = string.Equals(afterId, normEnc, StringComparison.OrdinalIgnoreCase);
+                        return new Dictionary<string, object> { ["ok"] = upgraded, ["upgraded"] = upgraded, ["land"] = normLand, ["enclosure"] = afterId ?? normEnc };
+                    }
+
+                    int animalCnt = 0;
+                    if (Bridge.Prop(curEnc, "ActiveAnimals") is IEnumerable aniEnum)
+                        foreach (var _ in aniEnum) animalCnt++;
+                    if (animalCnt > 0 && !replace)
+                        return Err($"land {normLand} already has {curId} with {animalCnt} animal(s); pass replace=true to replace it (removes animals)");
+                }
+
+                if (!AreRequirementsMet(enclosure))
+                    return Err($"requirements not met for enclosure {normEnc}");
+                if (!CanAffordRanchingCosts(ranch, Bridge.Prop(enclosure, "Costs")))
+                    return Err($"insufficient items/currency to build enclosure {normEnc}");
+
+                al.GetType().GetMethod("BuildEnclosure")?.Invoke(al, new[] { enclosure });
+                var builtEnc = Bridge.Prop(al, "ActiveEnclosure");
+                var builtId = Bridge.Prop(Bridge.Prop(builtEnc, "CurrentEnclosure"), "Id")?.ToString();
+                bool ok = string.Equals(builtId, normEnc, StringComparison.OrdinalIgnoreCase);
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = ok,
+                    ["built"] = ok,
+                    ["land"] = normLand,
+                    ["enclosure"] = builtId ?? normEnc,
+                    ["animal_limit"] = Bridge.Prop(Bridge.Prop(builtEnc, "CurrentEnclosure"), "AnimalLimit")
+                };
+            });
+        }
+
+        private static Dictionary<string, object> OpRanchingUpgradeEnclosure(object game, JsonElement p)
+        {
+            string landId = GetStr(p, "land");
+            string encId = GetStr(p, "enclosure");
+            if (string.IsNullOrWhiteSpace(landId)) return Err("missing 'land'");
+
+            var ranch = Bridge.FindComponent(game, "MelvorBase:Ranching", "Passive");
+            if (ranch == null) return Err("RanchingPassiveComponent not found");
+            var normLand = Bridge.NormalizeId(landId);
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                var al = FindRanchingLand(ranch, normLand);
+                if (al == null) return Err($"RanchingLand not found: {normLand}");
+                var curEnc = Bridge.Prop(al, "ActiveEnclosure");
+                if (curEnc == null) return Err($"no enclosure built on land {normLand}");
+
+                object target = string.IsNullOrWhiteSpace(encId)
+                    ? Bridge.Prop(curEnc, "NextEnclosure")
+                    : Bridge.LookupDataObject(game, "RanchingEnclosure", encId);
+                if (target == null)
+                    return Err(string.IsNullOrWhiteSpace(encId) ? $"enclosure on {normLand} is already max tier" : $"RanchingEnclosure not found: {encId}");
+
+                var targetId = Bridge.Prop(target, "Id")?.ToString();
+                if (!(curEnc.GetType().GetMethod("IsUpgradeOfCurrent")?.Invoke(curEnc, new[] { target }) is bool isUpg && isUpg))
+                    return Err($"{targetId} is not an upgrade of current enclosure {Bridge.Prop(Bridge.Prop(curEnc, "CurrentEnclosure"), "Id")}");
+
+                if (!AreRequirementsMet(target))
+                    return Err($"requirements not met for enclosure upgrade {targetId}");
+                if (!CanAffordRanchingCosts(ranch, Bridge.Prop(target, "Costs")))
+                    return Err($"insufficient items/currency to upgrade to {targetId}");
+
+                curEnc.GetType().GetMethod("UpgradeTo")?.Invoke(curEnc, new[] { target });
+                var afterId = Bridge.Prop(Bridge.Prop(curEnc, "CurrentEnclosure"), "Id")?.ToString();
+                bool ok = string.Equals(afterId, targetId, StringComparison.OrdinalIgnoreCase);
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = ok,
+                    ["upgraded"] = ok,
+                    ["land"] = normLand,
+                    ["enclosure"] = afterId,
+                    ["animal_limit"] = Bridge.Prop(Bridge.Prop(curEnc, "CurrentEnclosure"), "AnimalLimit")
+                };
+            });
+        }
+
+        private static Dictionary<string, object> OpRanchingRemoveEnclosure(object game, JsonElement p)
+        {
+            string landId = GetStr(p, "land");
+            bool force = GetBool(p, "force", false);
+            if (string.IsNullOrWhiteSpace(landId)) return Err("missing 'land'");
+
+            var ranch = Bridge.FindComponent(game, "MelvorBase:Ranching", "Passive");
+            if (ranch == null) return Err("RanchingPassiveComponent not found");
+            var normLand = Bridge.NormalizeId(landId);
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                var al = FindRanchingLand(ranch, normLand);
+                if (al == null) return Err($"RanchingLand not found: {normLand}");
+                var curEnc = Bridge.Prop(al, "ActiveEnclosure");
+                if (curEnc == null) return Err($"no enclosure built on land {normLand}");
+
+                int animalCnt = 0;
+                if (Bridge.Prop(curEnc, "ActiveAnimals") is IEnumerable aniEnum)
+                    foreach (var _ in aniEnum) animalCnt++;
+                if (animalCnt > 0 && !force)
+                    return Err($"enclosure on {normLand} still has {animalCnt} animal(s); pass force=true to remove");
+
+                if (animalCnt > 0)
+                    curEnc.GetType().GetMethod("RemoveAllAnimals")?.Invoke(curEnc, null);
+                al.GetType().GetMethod("RemoveEnclosure")?.Invoke(al, null);
+                return new Dictionary<string, object> { ["ok"] = Bridge.Prop(al, "ActiveEnclosure") == null, ["land"] = normLand };
+            });
+        }
+
+        private static Dictionary<string, object> OpRanchingBuyEnclosureUpgrade(object game, JsonElement p)
+        {
+            string landId = GetStr(p, "land");
+            string upgId = GetStr(p, "upgrade");
+            if (string.IsNullOrWhiteSpace(landId) || string.IsNullOrWhiteSpace(upgId))
+                return Err("requires 'land' and 'upgrade'");
+
+            var ranch = Bridge.FindComponent(game, "MelvorBase:Ranching", "Passive");
+            var upg = Bridge.LookupDataObject(game, "RanchingEnclosureUpgrade", upgId);
+            if (ranch == null) return Err("RanchingPassiveComponent not found");
+            if (upg == null) return Err($"RanchingEnclosureUpgrade not found: {upgId}");
+
+            var normLand = Bridge.NormalizeId(landId);
+            var normUpg = Bridge.Prop(upg, "Id")?.ToString() ?? Bridge.NormalizeId(upgId);
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                var al = FindRanchingLand(ranch, normLand);
+                if (al == null) return Err($"RanchingLand not found: {normLand}");
+                var enc = Bridge.Prop(al, "ActiveEnclosure");
+                if (enc == null) return Err($"no enclosure built on land {normLand}");
+
+                if (Bridge.Prop(enc, "ActiveUpgrades") is IEnumerable upgEnum)
+                {
+                    foreach (var u in upgEnum)
+                    {
+                        if (ReferenceEquals(u, upg) || string.Equals(Bridge.Prop(u, "Id")?.ToString(), normUpg, StringComparison.OrdinalIgnoreCase))
+                            return new Dictionary<string, object> { ["ok"] = true, ["already_owned"] = true, ["land"] = normLand, ["upgrade"] = normUpg };
+                    }
+                }
+
+                if (!AreRequirementsMet(upg) || !AreRequirementsMet(upg, "DisplayRequirements"))
+                    return Err($"requirements not met for enclosure upgrade {normUpg}");
+                if (!CanAffordRanchingCosts(ranch, Bridge.Prop(upg, "Costs")))
+                    return Err($"insufficient items/currency to buy enclosure upgrade {normUpg}");
+
+                enc.GetType().GetMethod("PurchaseEnclosureUpgrade")?.Invoke(enc, new[] { upg });
+                bool owned = false;
+                if (Bridge.Prop(enc, "ActiveUpgrades") is IEnumerable upgAfter)
+                {
+                    foreach (var u in upgAfter)
+                        if (ReferenceEquals(u, upg) || string.Equals(Bridge.Prop(u, "Id")?.ToString(), normUpg, StringComparison.OrdinalIgnoreCase))
+                        { owned = true; break; }
+                }
+                return new Dictionary<string, object> { ["ok"] = owned, ["purchased"] = owned, ["land"] = normLand, ["upgrade"] = normUpg };
+            });
+        }
+
         private static Dictionary<string, object> OpRanchingBuyAnimal(object game, JsonElement p)
         {
             string landId = GetStr(p, "land");
             string animalId = GetStr(p, "animal");
+            int qty = Math.Max(1, GetInt(p, "quantity", 1));
             var ranch = Bridge.FindComponent(game, "MelvorBase:Ranching", "Passive");
             var animal = Bridge.LookupDataObject(game, "RanchingAnimal", animalId);
             if (ranch == null || animal == null) return Err($"RanchingAnimal not found: {animalId}");
             var normLand = Bridge.NormalizeId(landId);
+            var normAnimal = Bridge.Prop(animal, "Id")?.ToString() ?? Bridge.NormalizeId(animalId);
+
             return (Dictionary<string, object>)Bridge.RunOnMain(() =>
             {
-                foreach (var al in Bridge.EnumerateDictionaryValues(Bridge.Prop(ranch, "ActiveLand")))
+                var al = FindRanchingLand(ranch, normLand);
+                if (al == null) return Err($"RanchingLand not found: {normLand}");
+                if (!(Bridge.Prop(al, "IsPurchased") is bool isp && isp))
+                    return Err($"land {normLand} is not purchased yet");
+                var enc = Bridge.Prop(al, "ActiveEnclosure");
+                if (enc == null) return Err($"no enclosure built on land {normLand}");
+
+                var curEnc = Bridge.Prop(enc, "CurrentEnclosure");
+                var allowed = new List<string>();
+                bool supportsAnimal = false;
+                if (Bridge.Prop(curEnc, "Animals") is IEnumerable aEnum)
                 {
-                    var id = Bridge.Prop(Bridge.Prop(al, "Land"), "Id")?.ToString();
-                    if (!string.Equals(id, normLand, StringComparison.OrdinalIgnoreCase)) continue;
-                    var enc = Bridge.Prop(al, "ActiveEnclosure");
-                    if (enc == null) return Err($"no enclosure built on land {normLand}");
-                    var ok = enc.GetType().GetMethod("AddNewAnimal")?.Invoke(enc, new[] { animal, (object)false });
-                    bool added = ok is bool b && b;
-                    return new Dictionary<string, object> { ["ok"] = added, ["land"] = normLand, ["animal"] = Bridge.NormalizeId(animalId) };
+                    foreach (var a in aEnum)
+                    {
+                        var aid = Bridge.Prop(a, "Id")?.ToString();
+                        if (aid != null) allowed.Add(aid);
+                        if (ReferenceEquals(a, animal) || string.Equals(aid, normAnimal, StringComparison.OrdinalIgnoreCase))
+                            supportsAnimal = true;
+                    }
                 }
-                return Err($"RanchingLand not found: {normLand}");
+                if (!supportsAnimal)
+                    return Err($"enclosure {Bridge.Prop(curEnc, "Id")} on {normLand} does not accept {normAnimal}; allowed=[{string.Join(", ", allowed)}]");
+                if (!AreRequirementsMet(animal))
+                    return Err($"requirements not met for animal {normAnimal}");
+
+                int addedCount = 0;
+                var canAddM = enc.GetType().GetMethod("CanAddNewAnimal");
+                var addM = enc.GetType().GetMethod("AddNewAnimal");
+                for (int i = 0; i < qty; i++)
+                {
+                    if (!(canAddM?.Invoke(enc, new[] { animal }) is bool can && can))
+                    {
+                        if (addedCount == 0) return Err($"enclosure on {normLand} is full or cannot add {normAnimal}");
+                        break;
+                    }
+                    if (addM?.Invoke(enc, new[] { animal, (object)false }) is bool ok && ok)
+                        addedCount++;
+                    else
+                    {
+                        if (addedCount == 0) return Err($"cannot afford {normAnimal} on {normLand}");
+                        break;
+                    }
+                }
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = addedCount > 0,
+                    ["added"] = addedCount,
+                    ["requested"] = qty,
+                    ["land"] = normLand,
+                    ["animal"] = normAnimal
+                };
+            });
+        }
+
+        private static Dictionary<string, object> OpRanchingSellAnimal(object game, JsonElement p)
+        {
+            string landId = GetStr(p, "land");
+            string animalId = GetStr(p, "animal");
+            int count = Math.Max(1, GetInt(p, "count", 1));
+            if (string.IsNullOrWhiteSpace(landId)) return Err("missing 'land'");
+
+            var ranch = Bridge.FindComponent(game, "MelvorBase:Ranching", "Passive");
+            if (ranch == null) return Err("RanchingPassiveComponent not found");
+            var normLand = Bridge.NormalizeId(landId);
+            var normAnimal = string.IsNullOrWhiteSpace(animalId) ? null : Bridge.NormalizeId(animalId);
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                var al = FindRanchingLand(ranch, normLand);
+                if (al == null) return Err($"RanchingLand not found: {normLand}");
+                var enc = Bridge.Prop(al, "ActiveEnclosure");
+                if (enc == null) return Err($"no enclosure built on land {normLand}");
+
+                var matches = new List<object>();
+                if (Bridge.Prop(enc, "ActiveAnimals") is IEnumerable aniEnum)
+                {
+                    foreach (var ani in aniEnum)
+                    {
+                        var rid = Bridge.Prop(Bridge.Prop(ani, "Recipe"), "Id")?.ToString();
+                        if (normAnimal == null || string.Equals(rid, normAnimal, StringComparison.OrdinalIgnoreCase))
+                            matches.Add(ani);
+                    }
+                }
+                int sold = 0;
+                var sellM = enc.GetType().GetMethod("SellAnimal");
+                foreach (var ani in matches)
+                {
+                    if (sold >= count) break;
+                    sellM?.Invoke(enc, new[] { ani });
+                    sold++;
+                }
+                return new Dictionary<string, object> { ["ok"] = sold > 0, ["sold"] = sold, ["land"] = normLand, ["animal"] = normAnimal };
+            });
+        }
+
+        private static Dictionary<string, object> OpRanchingToggleAutobuy(object game, JsonElement p)
+        {
+            string landId = GetStr(p, "land");
+            string animalId = GetStr(p, "animal");
+            bool enabled = GetBool(p, "enabled", true);
+            if (string.IsNullOrWhiteSpace(landId) || string.IsNullOrWhiteSpace(animalId))
+                return Err("requires 'land' and 'animal'");
+
+            var ranch = Bridge.FindComponent(game, "MelvorBase:Ranching", "Passive");
+            var animal = Bridge.LookupDataObject(game, "RanchingAnimal", animalId);
+            if (ranch == null || animal == null) return Err($"RanchingAnimal not found: {animalId}");
+            var normLand = Bridge.NormalizeId(landId);
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                var al = FindRanchingLand(ranch, normLand);
+                if (al == null) return Err($"RanchingLand not found: {normLand}");
+                var enc = Bridge.Prop(al, "ActiveEnclosure");
+                if (enc == null) return Err($"no enclosure built on land {normLand}");
+                enc.GetType().GetMethod("ToggleAutoBuyForAnimal")?.Invoke(enc, new[] { animal, (object)enabled });
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = true,
+                    ["land"] = normLand,
+                    ["animal"] = Bridge.Prop(animal, "Id")?.ToString(),
+                    ["auto_buy"] = enabled
+                };
             });
         }
 

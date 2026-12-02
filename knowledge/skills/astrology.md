@@ -61,7 +61,7 @@
 | `MelvorBase:DeedreeD3` | **Minor** | D3 | Farming Lv.40 | Farming.PercentXPGained +2.0% |  |
 | `MelvorBase:DeedreeD4` | **Minor** | D4 | Farming Lv.70 | Farming.PercentXPGained +2.0% |  |
 | `MelvorBase:DeedreeMajor1` | **Major** | Major 1 |  | Woodcutting.ApplicationChance(Trees,BushOvergrowth) +8.0% | Overgrowth grants +1 On Hit & On Cut quantity. One stack is consumed per full Cut. |
-| `MelvorBase:DeedreeMajor2` | **Major** | Major 2 |  | Woodcutting.WeakSpotChance(Trees) +4.0% | Hitting a weakspot deals (0.1 * Max HP + 3) damage |
+| `MelvorBase:DeedreeMajor2` | **Major** | Major 2 |  | Woodcutting.WeakSpotChance(Trees) +4.0% | Hitting a weakspot deals (0.1 * Max Tree HP + 3) damage |
 | `MelvorBase:DeedreeMajor3` | **Major** | Major 3 |  | Farming.PercentBonusesWhileGrowing(Flowers) +50.0% |  |
 | `MelvorBase:DeedreeMajor4` | **Major** | Major 4 |  | Farming.PercentInterval -8.0% |  |
 

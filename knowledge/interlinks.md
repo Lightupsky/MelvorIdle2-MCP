@@ -1,6 +1,6 @@
 # 跨技能 / 战斗 / 任务 / 商店物品联动
 
-> 由 `MelvorBase.json` 自动推导，共 **543** 个跨系统流转物品。
+> 由 `MelvorBase.json` 自动推导，共 **545** 个跨系统流转物品。
 
 | 物品 ID | 名称 | 售价(GP) | 产出方 | 消耗方 |
 |---|---|---|---|---|
@@ -58,7 +58,9 @@
 | `MelvorBase:Blackstone` | Blackstone | 12 | Combat, Thieving | ItemUpgrade |
 | `MelvorBase:BlackstoneGolemCore` | Blackstone Golem Core | 4372 | Combat | ItemUpgrade, Shop |
 | `MelvorBase:BlackstonePowder` | Blackstone Powder | 3 | Combat, Thieving | Herblore |
+| `MelvorBase:BlessedCore` | Blessed Core | 130 | Combat | Firemaking |
 | `MelvorBase:BlessedFragment` | Blessed Fragments | 1 | Firemaking | Smithing |
+| `MelvorBase:BlessedIronCore` | Blessed Iron Core | 205 | Combat | Firemaking |
 | `MelvorBase:BlessedLog` | Blessed Log | 60 | Combat, Thieving | Firemaking |
 | `MelvorBase:BlessedOakLog` | Blessed Oak Log | 120 | Combat | Firemaking |
 | `MelvorBase:BlessedWillowLog` | Blessed Willow Log | 240 | Combat | Firemaking |
@@ -291,7 +293,7 @@
 | `MelvorBase:MithrilPlatebody` | Mithril Platebody | 407 | Smithing, Thieving | ItemUpgrade |
 | `MelvorBase:MithrilPlatelegs` | Mithril Platelegs | 318 | Smithing | ItemUpgrade |
 | `MelvorBase:MithrilSpearHead` | Mithril Spear Head | 167 | Smithing | Fletching |
-| `MelvorBase:MoltenGlass` | Molten Glass | 2 | Combat, Smithing, Thieving | Crafting, Shop |
+| `MelvorBase:MoltenGlass` | Molten Glass | 2 | Combat, Firemaking, Smithing, Thieving | Crafting, Shop |
 | `MelvorBase:Moonscale` | Moonscale | 176 | Hunting | Beastcrafting, Herblore |
 | `MelvorBase:MudWizardBoots` | Mud Wizard Boots | 311 | Combat, Runecrafting | ItemUpgrade |
 | `MelvorBase:MudWizardBottoms` | Mud Wizard Bottoms | 393 | Combat, Runecrafting | ItemUpgrade |

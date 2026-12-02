@@ -30,7 +30,7 @@
 | `MelvorBase:BanditWoodcutter` | Bandit Woodcutter | NPC | BanditEncampment | 50 | 41 | 3.0 | 1 | 454/147 | 12-115 | C:Stick,Normal Log,Oak Log,Willow Log… R:Bird Nest,Eagle Nest,Yew Log,Woodcutters Gloves… |
 | `MelvorBase:ForbiddenLibrary` | Forbidden Library | Heist | MageTower | 50 | 1213 | 4.0 | 10 | 1420/177 | 29-173 | C:Body Rune,Death Rune,Decay Rune,Fire Battlestaff… Fin:Fire Battlewand,Earth Battlestaff,Mystic Air Wand,Mystic Water Staff… |
 | `MelvorBase:LowerFloors` | Lower Floors | Heist | IvoryAthenaeum | 50 | 4000 | 3.0 | 30 | 1420/177 | 11-85 | C:Bread,Lockpick,Adamant Helmet,Mud Wizard Hat… Fin:Map of Lower Floors,Abyssal Vault Key Mould |
-| `MelvorBase:Blacksmith` | Blacksmith | NPC | CapitalMarketplace | 53 | 42 | 3.0 | 1 | 458/156 | 13-129 | C:Copper Helmet,Copper Dagger,Iron Sword,Iron Helmet… R:Adamant 2H Sword,Adamant Helmet,Blacksmiths Tongs |
+| `MelvorBase:Blacksmith` | Blacksmith | NPC | CapitalMarketplace | 53 | 42 | 3.0 | 1 | 458/156 | 13-129 | C:Copper Helmet,Copper Dagger,Iron Sword,Iron Helmet… R:Adamant 2H Sword,Adamant Helmet,Blacksmith's Tongs |
 | `MelvorBase:Wizard` | Wizard | NPC | MageTower | 53 | 42 | 3.0 | 1 | 458/156 | 13-129 | C:Chaos Rune,Body Rune,Death Rune,Air Battlewand… R:Dust Wizard Robe,Decay Rune,Mystify Wand |
 | `MelvorBase:CraftingStall` | Crafting Stall | Stall | CapitalMarketplace | 55 | 39 | 6.0 | 1 | 339/111 | 0-0 | C:Leather,Wool,Silk,String… |
 | `MelvorBase:BanditLeader` | Bandit Leader | NPC | BanditEncampment | 57 | 47 | 3.0 | 1 | 465/165 | 14-146 | C:Steel Arrows,Mithril Arrows,Adamant Arrows,Rune Arrows… R:Hard Elk Leather Boots,Studded Elk Leather Vambraces,Bandit Bow |

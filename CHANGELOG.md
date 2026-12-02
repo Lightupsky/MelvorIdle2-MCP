@@ -1,5 +1,26 @@
 # Changelog — Melvor2-MCP
 
+## V0.0.4-0118a (2026-12-02)
+
+> **MCP 插件版本**：`V0.0.4`（共 28 个 MCP 工具）  
+> **适配游戏版本**：`Melvor Idle 2 v0.11.8-alpha`（`0118a`，Godot 4.7.2 / `SaveVersion 33`）  
+> **内置桥接版本**：`Melvor2BridgeHook v2.4.0`
+
+### 核心更新内容
+- **同步 `0.11.8alpha` 游戏更新与 `SaveVersion 33`**：
+  - 离线知识库全量同步至 `v0.11.8-alpha`：支持生火燃烧 `BlessedCore` / `BlessedIronCore`（需 Firemaking + Smithing Lv.72/82，产出 Molten Glass + Prayer Points）、`generate.py` 新增工匠/生火 `CurrencyReward` 展示、新增 `skills/hunting.md` 29 种狩猎陷阱完整对照表、同步更新的专精任务（`AttackTask162`、`ThievingTask171`、Beastcrafting/Cooking 任务调整）、早期战斗掉落率与升级消耗调整。
+  - 核验 `AstrologyActionComponent` `SaveVersion 33` 新增 `_showConstellationMiniMap` 位于序列化流尾部，保持离线占星存档解码完全兼容。
+- **增强 Ranching 牧场围栏与牧地支持**：
+  - 新增 `ranching_buy_land`、`ranching_buy_enclosure`（同系列高阶围栏自动调用 `UpgradeTo` 无损升级；支持 `auto_buy_land` / `replace` 防误删保护）、`ranching_upgrade_enclosure`（省略 `enclosure` 自动升至 `NextEnclosure`）、`ranching_remove_enclosure`、`ranching_buy_enclosure_upgrade`（购买 `AshenEnclosureSupport` 等围栏升级）、`ranching_sell_animal`、`ranching_toggle_autobuy`，并增强 `ranching_buy_animal`（支持 `quantity` 与详尽报错）。
+  - 修复 `StateQueries.BuildPassive` 原先误读 `FirstEnclosure` 而非 `CurrentEnclosure` 的问题，补全 `can_purchase`、动物状态、围栏升级与维护度输出。
+- **增强 Hunting 狩猎陷阱与诱饵支持**：
+  - 新增 `hunting_select_trap`（选择陷阱、`trapless`、`auto_swap`；若原启用了 Trapless 自动先 `DisableTrapless()` 再设陷）、`hunting_toggle_bait`、`hunting_toggle_trapless`。
+  - `start_action` 启动狩猎支持直接传入 `trap` / `trapless` / `use_bait` / `auto_swap`，修复重复启动同猎物误 toggle 问题并提供缺陷阱诊断；`list_available_actions('Hunting')` 输出每个猎物的 `compatible_traps`（含仓库数量）与当前陷阱/诱饵状态。
+- **环境与兼容自检增强**：
+  - `CompatibilityGuard` 新增 Ranching 购地/围栏/升级与 Hunting 设陷/诱饵/无陷阱的反射自检；`save_io.py` 与 `InstallBridge.ps1` 自动探测 `%USERPROFILE%\.dotnet` 作为 `DOTNET_ROOT` / `dotnet` CLI。
+
+---
+
 ## V0.0.3-0117a (2026-11-29)
 
 > **MCP 插件版本**：`V0.0.3`（共 28 个 MCP 工具）  

@@ -83,7 +83,7 @@
   - **Step 2** (`2`): 通过 Beastcrafting 获取 1× Stonehopper Gloves → 狩猎捕获 5× StonehopperWhelp *(说明: Individually, these aren't too bad.)*
   - **Step 3** (`3`): 生火燃烧 3× StonehopperSmokeOut *(说明: Hopefully this will persuade them to come out and say hello.)*
   - **Step 4** (`4`): 通过 Crafting 获取 1× Gas Mask → 击杀 1× Mature Stonehopper *(说明: You'd really better taste good.)*
-  - **Step 5** (`5`): 窃取 1× CapitalGuard → 通过 Thieving 获取 2× Confiscated Visitor Pass *(说明: I mean... They won't mind if we borrow them, right?)*
+  - **Step 5** (`5`): 窃取 1× CapitalGuard | 通过 Thieving 获取 2× Confiscated Visitor Pass *(说明: I mean... They won't mind if we borrow them, right?)*
 
 ### `MelvorBase:MQ11` — The Big City / 大城市
 - **前置条件**：Quest:The Path to Melvor(MQ10)

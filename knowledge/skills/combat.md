@@ -120,10 +120,10 @@
 | `MelvorBase:EvilPlant` | Evil Plant | Neutral / LongRange | 4/1/1/5/8/1 | 2.4 |  |  | 100%:[Potato, Potato Seed] |
 | `MelvorBase:GolbinAmbusher` | Golbin Ambusher | Neutral / Stab | 4/6/5/5/1/1 | 2.1 |  | Bone | 50%:[Copper Dagger, Iron Dagger, Rope, Silver Topaz Ring] |
 | `MelvorBase:GiantChicken` | Giant Chicken | Neutral / Crush | 5/8/9/7/1/1 | 2.9 |  | Big Bone | 100%:[Raw Chicken, Feathers] |
-| `MelvorBase:GreenSlime` | Green Slime | Earth / Block | 5/15/14/12/1/1 | 2.2 | Slime | 2-5× Slime | 20%:[Copper Sword, Iron Sword, Iron Boots, Amulet of Melee] |
+| `MelvorBase:GreenSlime` | Green Slime | Earth / Block | 5/15/14/12/1/1 | 2.2 | Slime | 2-5× Slime | 25%:[Copper Sword, Iron Sword, Iron Boots, Amulet of Melee] |
 | `MelvorBase:MagicCow` | Magic Cow | Air / Defensive | 6/1/1/9/1/14 | 2.6 |  | Bone | 100%:[Raw Beef, Cowhide, Magic Cowhide] |
-| `MelvorBase:RedSlime` | Red Slime | Fire / LongRange | 6/1/1/14/22/1 | 2.2 | Slime | 2-5× Slime | 20%:[Copper Arrows, Iron Arrows, Oak Bow, Amulet of Ranged] |
-| `MelvorBase:BlueSlime` | Blue Slime | Water / Defensive | 7/1/1/16/1/25 | 2.2 | Slime | 2-5× Slime | 20%:[Water Rune, Earth Rune, Water Staff, Amulet of Magic] |
+| `MelvorBase:RedSlime` | Red Slime | Fire / LongRange | 6/1/1/14/22/1 | 2.2 | Slime | 2-5× Slime | 25%:[Copper Arrows, Iron Arrows, Oak Bow, Amulet of Ranged] |
+| `MelvorBase:BlueSlime` | Blue Slime | Water / Defensive | 7/1/1/16/1/25 | 2.2 | Slime | 2-5× Slime | 25%:[Water Rune, Earth Rune, Water Staff, Amulet of Magic] |
 | `MelvorBase:Hobgolbin` | Hobgolbin | Neutral / Crush | 7/12/16/12/1/1 | 3.1 |  | Big Bone | 50%:[Copper Mallet, Beef, Iron Mallet, Iron Boots, Penril Herb Seed] |
 | `MelvorBase:Scarecrow` | Scarecrow | Neutral / Slash | 8/18/17/15/1/1 | 2.6 |  |  | 25%:[Potato Seed, Onion Seed, Penril Herb Seed, Sourweed Herb Seed, Farmer's Scythe] |
 | `MelvorBase:BlackSlime` | Black Slime | Air / Powerful | 10/1/1/22/35/1 | 2.2 | Slime | 4-8× Slime | 20%:[Topaz Bolts, Iron Crossbow, Steel Crossbow, Hard Leather Cowl] |
@@ -132,7 +132,7 @@
 | `MelvorBase:EnragedBoar` | Enraged Boar | Neutral / Stab | 12/8/6/15/1/1 | 3.0 |  |  |  |
 | `MelvorBase:JackOLantern` | Jack O Lantern | Fire / Offensive | 13/1/1/21/1/33 | 2.8 |  |  | 10%:[Lettuce Seed, Mantalyme Herb Seed, Pumpkin Seed, Pumpkin, Pumpkin Head] |
 | `MelvorBase:Bee` | Bee | Air / LongRange | 14/1/1/23/36/1 | 1.4 | Stinger |  | 50%:[Honey, Stinger, Flax] |
-| `MelvorBase:CreeperVines` | Creeper Vines | Earth / Defensive | 14/1/1/36/1/57 | 2.6 | Ensnare |  | 50%:[Earth Rune, Water Rune, Earth Wizard Boots, Ensnaring Boots] |
+| `MelvorBase:CreeperVines` | Creeper Vines | Earth / Defensive | 14/1/1/36/1/57 | 2.6 | Ensnare |  | 65%:[Earth Rune, Water Rune, Earth Wizard Boots, Ensnaring Boots] |
 | `MelvorBase:RainbowSlime` | Rainbow Slime | Water / Defensive | 14/1/1/28/1/45 | 2.2 | Slime | 6-10× Slime | 25%:[Air Rune, Water Rune, Earth Rune, Fire Rune, Fire Wizard Robe…] |
 | `MelvorBase:UndeadFarmer` | Undead Farmer | Neutral / Stab | 15/30/30/16/1/1 | 2.6 |  |  |  |
 | `MelvorBase:GhelbaktheHobChief` | Ghelbak, the Hob Chief | Neutral / Crush | 16/18/18/15/1/1 | 3.1 |  |  |  |
@@ -150,25 +150,25 @@
 | `MelvorBase:VenomousViper` | Venomous Viper | Neutral / Accurate | 26/1/1/43/65/1 | 2.6 | Poisonous |  |  |
 | `MelvorBase:AngryWasp` | Angry Wasp | Air / Stab | 27/44/44/38/1/1 | 1.8 | Stinger |  | 75%:[Stinger, Stinger Arrow, Steel Dagger] |
 | `MelvorBase:ToxicSludge` | Toxic Sludge | Water / Defensive | 27/1/1/44/1/65 | 2.8 | Poisonous |  |  |
-| `MelvorBase:MangroveMantis` | Mangrove Mantis | Earth / Slash | 28/55/51/44/1/1 | 2.6 | Sharp |  | 15%:[Mithril Scimitar, Adamant Scimitar, Mithril Defender, Adamant Defender, Mantis Defender] |
+| `MelvorBase:MangroveMantis` | Mangrove Mantis | Earth / Slash | 28/55/51/44/1/1 | 2.6 | Sharp |  | 20%:[Mithril Scimitar, Adamant Scimitar, Mithril Defender, Adamant Defender, Mantis Defender] |
 | `MelvorBase:Sailfish` | Sailfish | Water / Slash | 28/57/56/48/1/1 | 2.3 |  | Bone | 30%:[Nightreed Seed, Nightreed, Feathers, Mithril Scimitar, Raw Salmon] |
 | `MelvorBase:SiltMosquito` | Silt Mosquito | Neutral / Accurate | 28/1/1/52/80/1 | 2.2 | SiltBurns |  | 100%:[Bug Dust, Pile of Silt, Resilience Potion P2-A, Adamant Javelin, Silt Javelin] |
 | `MelvorBase:MorgistheGraveCorruptor` | Morgis, the Grave Corruptor | Fire / Offensive | 30/1/1/26/1/40 | 2.8 |  |  |  |
 | `MelvorBase:PoisonousSerpent` | Poisonous Serpent | Neutral / Accurate | 30/1/1/45/67/1 | 2.6 | Poisonous |  |  |
 | `MelvorBase:SilkbackScarab` | Silkback Scarab | Neutral / Block | 30/47/47/40/1/1 | 3.1 | SiltBurns |  | 100%:[Silver Ruby Ring, Silver Ruby Amulet, Uncut Ruby, Pile of Silt, Scarab Charm…] |
-| `MelvorBase:ToxicRazorfish` | Toxic Razorfish | Water / Slash | 30/50/48/41/1/1 | 2.4 | Poisonous | Bone | 40%:[Raw Salmon, Raw Trout, Toxic Resin, Toxic Razors Scimitar] |
+| `MelvorBase:ToxicRazorfish` | Toxic Razorfish | Water / Slash | 30/50/48/41/1/1 | 2.4 | Poisonous | Bone | 55%:[Raw Salmon, Raw Trout, Toxic Resin, Toxic Razors Scimitar] |
 | `MelvorBase:WillOWisp` | Will O Wisp | Fire / Defensive | 30/1/1/41/1/65 | 2.6 | BurningBody | Magic Dust | 50%:[Ash, Will o Wisp Lantern] |
-| `MelvorBase:MurkwoodTrapper` | Murkwood Trapper | Air / Stab | 32/50/50/42/1/1 | 2.6 | Spider |  | 50%:[Spider Silk, Steel Boots, Mithril Boots, Spider Silk Boots] |
+| `MelvorBase:MurkwoodTrapper` | Murkwood Trapper | Air / Stab | 32/50/50/42/1/1 | 2.6 | Spider |  | 65%:[Spider Silk, Steel Boots, Mithril Boots, Spider Silk Boots] |
 | `MelvorBase:Siltspinner` | Siltspinner | Neutral / Accurate | 32/1/1/42/66/1 | 2.8 | SiltBurns |  | 100%:[Steel Arrows, Mithril Arrows, Adamant Arrows, Spider Silk, Pile of Silt…] |
 | `MelvorBase:NightfangFish` | Nightfang Fish | Water / Stab | 33/61/59/51/1/1 | 2.4 |  | Bone | 30%:[Nightreed Seed, Nightreed, Steel Dagger, Mithril Dagger, Nightfang Dagger] |
 | `MelvorBase:RoyalBee` | Royal Bee | Air / Offensive | 33/1/1/43/1/68 | 1.9 | Stinger |  | 100%:[Honey, Marigold Seed, Stinger, Royal Honey, Giant Honeycomb] |
 | `MelvorBase:Culfish` | Culfish | Water / Defensive | 35/1/1/54/1/84 | 2.5 |  |  | 30%:[Nightreed Seed, Nightreed, Body Rune, Culfish Shield] |
-| `MelvorBase:ToxicMoth` | Toxic Moth | Air / Defensive | 35/1/1/44/1/70 | 2.8 | Poisonous |  | 40%:[Chaos Rune, Death Rune, Toxic Powder Wand] |
+| `MelvorBase:ToxicMoth` | Toxic Moth | Air / Defensive | 35/1/1/44/1/70 | 2.8 | Poisonous |  | 55%:[Chaos Rune, Death Rune, Toxic Powder Wand] |
 | `MelvorBase:OakTreant` | Oak Treant | Earth / Block | 36/54/55/45/1/1 | 3.1 | Treant | Blessed Oak Log | 60%:[Oak Log, Ambervine Leaf, Stick, Treesprout Boots, Oak Tree Seed] |
 | `MelvorBase:SeaGriffin` | Sea Griffin | Air / Powerful | 36/1/1/45/70/1 | 2.7 | WindRider | Big Bone | 100%:[Raw Mackerel, Ruby Bolts, Ranged Potion P2-A, Adamant 2H Crossbow, Chainmail Body…] |
 | `MelvorBase:Wolf` | Wolf | Neutral / Slash | 36/59/58/49/1/1 | 2.4 | Bleed25 | Bone | 100%:[Wolf Fur, Wolf Fang, Raw Beef, Adamant Scimitar, Bleed Avoidance Ring] |
 | `MelvorBase:SpiritStag` | Spirit Stag | Neutral / Stab | 37/59/58/49/1/1 | 2.7 | Spirit | Magic Dust | 40%:[Leather, Adamant Defender, Nomel Herb Seed, Sapphire, Spirit Stag Helmet] |
-| `MelvorBase:MurkwoodSpinner` | Murkwood Spinner | Air / LongRange | 38/1/1/47/74/1 | 2.6 | Spider |  | 50%:[Spider Silk, Studded Leather Vambraces, Spider Silk Vambraces] |
+| `MelvorBase:MurkwoodSpinner` | Murkwood Spinner | Air / LongRange | 38/1/1/47/74/1 | 2.6 | Spider |  | 65%:[Spider Silk, Studded Leather Vambraces, Spider Silk Vambraces] |
 | `MelvorBase:SiltScuttler` | Silt Scuttler | Neutral / Block | 38/55/55/47/1/1 | 3.2 | SiltBurns |  | 100%:[Steel Shield, Mithril Shield, Adamant Shield, Pile of Silt, Silt Shell Shield] |
 | `MelvorBase:BlightedTorfish` | Blighted Torfish | Water / Block | 39/67/67/56/1/1 | 2.8 | Starblighted | Big Bone | 30%:[Nightreed Seed, Nightreed, Silver Ruby Amulet, Silver Emerald Ring, Torfish Platebody] |
 | `MelvorBase:SeaPelican` | Sea Pelican | Neutral / Block | 40/62/62/53/1/1 | 2.9 | WindRider | Big Bone | 100%:[Feathers, Raw Mackerel, Raw Cod, Fishing Potion P2-A, Adamant Sword…] |

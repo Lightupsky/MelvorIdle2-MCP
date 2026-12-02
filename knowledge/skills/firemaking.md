@@ -1,6 +1,6 @@
 # Firemaking
 
-> 实体 ID：`MelvorBase:Firemaking` | 组件：`Action` | 配方数：27
+> 实体 ID：`MelvorBase:Firemaking` | 组件：`Action` | 配方数：29
 
 ## Lanterns
 
@@ -34,9 +34,11 @@
 
 | ID | 名称 | 等级 | 经验 | 间隔(s) | 步骤 | 材料 | 产物 | 需求 |
 |---|---|---|---|---|---|---|---|---|
-| `MelvorBase:BlessedLog` | Blessed Log | 37 | 27 | 5.0 |  | Blessed Log | Blessed Fragments (10%) |  |
-| `MelvorBase:BlessedOakLog` | Blessed Oak Log | 50 | 70 | 8.0 |  | Blessed Oak Log | Blessed Fragments (40%) |  |
-| `MelvorBase:BlessedWillowLog` | Blessed Willow Log | 65 | 158 | 12.0 |  | Blessed Willow Log | Blessed Fragments (75%) |  |
+| `MelvorBase:BlessedLog` | Blessed Log | 37 | 27 | 5.0 |  | Blessed Log | Blessed Fragments (10%), 55 Prayer Points |  |
+| `MelvorBase:BlessedOakLog` | Blessed Oak Log | 50 | 70 | 8.0 |  | Blessed Oak Log | Blessed Fragments (40%), 125 Prayer Points |  |
+| `MelvorBase:BlessedWillowLog` | Blessed Willow Log | 65 | 158 | 12.0 |  | Blessed Willow Log | Blessed Fragments (75%), 300 Prayer Points |  |
+| `MelvorBase:BlessedCore` | Blessed Core | 72 | 166 | 12.0 |  | Blessed Core | 20× Molten Glass, 320 Prayer Points | Smithing Lv.72 |
+| `MelvorBase:BlessedIronCore` | Blessed Iron Core | 82 | 193 | 12.0 |  | Blessed Iron Core | 40× Molten Glass, 360 Prayer Points | Smithing Lv.82 |
 
 ## Quests
 

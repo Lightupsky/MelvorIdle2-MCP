@@ -832,7 +832,11 @@ def generate_artisan_skill(db: GameDB, entity_id: str, skill_name: str, registry
             iv_s = round(iv / 1000, 2) if iv else ""
             steps = r.get("Steps") or ""
             ing = db.fmt_costs(r.get("Ingredients"))
-            prods = db.fmt_item_list(r.get("Products") or ([r["Product"]] if r.get("Product") else []))
+            prods_parts = [db.fmt_item_list(r.get("Products") or ([r["Product"]] if r.get("Product") else []))]
+            cr = r.get("CurrencyReward")
+            if isinstance(cr, dict) and cr.get("Currency"):
+                prods_parts.append(f"{cr.get('Quantity', 0):,} {db.currency_name(cr['Currency'])}")
+            prods = ", ".join(filter(None, prods_parts))
             reqs = db.fmt_reqs(r.get("Requirements"), skip_skill_level=skill_name)
             lines.append(f"| `{rid}` | {md_escape(nm)} | {lvl or ''} | {xp} | {iv_s} | {steps} | {md_escape(ing)} | {md_escape(prods)} | {md_escape(reqs)} |")
         lines.append("")
@@ -952,10 +956,17 @@ def generate_hunting(db: GameDB) -> str:
     recs.sort(key=lambda r: (db.req_level(r.get("Requirements"), "Hunting") or 999, display_name(r)))
     locs = db.objs.get("HuntingLocation", [])
     species = db.objs.get("HuntingAnimalSpecies", [])
+    traps = []
+    for it in db.objs.get("Item", []):
+        cap = (it.get("Capabilities") or {}).get("MelvorBase:HuntingTrap")
+        if cap:
+            traps.append((it, cap))
+
     lines = [
         "# Hunting（狩猎）",
         "",
-        f"> 实体 ID：`MelvorBase:Hunting` | 组件：`Action` | 猎物：{len(recs)} | 狩猎地：{len(locs)} | 物种变体：{len(species)}",
+        f"> 实体 ID：`MelvorBase:Hunting` | 组件：`Action` | 猎物：{len(recs)} | 狩猎地：{len(locs)} | 陷阱：{len(traps)} | 物种变体：{len(species)}",
+        "> 操控提示：选择/切换陷阱请用 `hunting_select_trap`（或在 `start_action` 中传 `trap` / `trapless` / `use_bait` / `auto_swap`）；查询可用陷阱与当前选择请用 `list_available_actions('Hunting')`。",
         "",
         "## 狩猎区域（Hunting Locations）",
         "",
@@ -981,6 +992,18 @@ def generate_hunting(db: GameDB) -> str:
         prods = db.fmt_item_list(r.get("Products"))
         lines.append(f"| `{rid}` | {md_escape(display_name(r))} | {short_id(r.get('Location'))} | {lvl} | {r.get('BaseExperience','')} | {md_escape(gear)} | {ch} | {trapless} | {md_escape(prods)} |")
     lines.append("")
+
+    if traps:
+        lines.append("## 陷阱（Hunting Traps）")
+        lines.append("")
+        lines.append("| 陷阱物品 ID | 名称 | 陷阱类型 (TrapType) | 成功加成 | 失败保底加成 |")
+        lines.append("|---|---|---|---|---|")
+        for it, cap in traps:
+            tt = short_id(cap.get("TrapType"))
+            tb = db.fmt_bonus_dict({"Component": cap.get("TrapBonuses") or []})
+            fb = db.fmt_bonus_dict({"Component": cap.get("FailBonuses") or []})
+            lines.append(f"| `{full_id(it['Id'])}` | {md_escape(display_name(it))} | `{tt}` | {md_escape(tb)} | {md_escape(fb)} |")
+        lines.append("")
 
     if species:
         lines.append("## 稀有/特殊物种与收集品（Hunting Species）")
@@ -1092,6 +1115,7 @@ def generate_ranching(db: GameDB) -> str:
         "# Ranching（牧场，被动技能）",
         "",
         f"> 实体 ID：`MelvorBase:Ranching` | 动物：{len(recs)} | 牧地：{len(lands)} | 围栏：{len(encs)} | 围栏升级：{len(upgs)} | 变体：{len(db.objs.get('RanchingAnimalVariant', []))}",
+        "> 操控提示：购买牧地 `ranching_buy_land` → 建造/升级围栏 `ranching_buy_enclosure` / `ranching_upgrade_enclosure` → 购买围栏升级 `ranching_buy_enclosure_upgrade` → 购入动物 `ranching_buy_animal` → 日常照料 `ranching_maintain`。",
         "",
         "## 牧场动物（Animals）",
         "",
@@ -1933,7 +1957,7 @@ def generate_mastery_guild(db: GameDB) -> tuple[str, dict]:
         }
 
     lines.append("")
-    lines.append("## 各技能速刷专精任务示例（Novice / Easy，完整 3,403 项请调用 `get_mastery_tasks`）")
+    lines.append(f"## 各技能速刷专精任务示例（Novice / Easy，完整 {len(tasks_map):,} 项请调用 `get_mastery_tasks`）")
     lines.append("")
     lines.extend(skill_sections)
     return "\n".join(lines), index_out

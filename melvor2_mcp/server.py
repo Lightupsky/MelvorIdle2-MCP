@@ -733,7 +733,8 @@ def get_live_shop(category: str | None = None, available_only: bool = False) -> 
 @mcp.tool()
 def get_live_passive() -> str:
     """Get live Farming plots (can_harvest/can_plant/can_water/planted crop)
-    and Ranching lands/enclosures/animals attention status."""
+    and Ranching lands (purchased/can_purchase/enclosure/next_enclosure/
+    animal_limit/animals/upgrades/maintenance/avg_happiness)."""
     if not _bridge_available():
         return json.dumps({"error": "Bridge not reachable."})
     return _bridge_call("/passive")
@@ -742,7 +743,8 @@ def get_live_passive() -> str:
 @mcp.tool()
 def list_available_actions(skill_id: str | None = None) -> str:
     """List actions the player can start (optionally for one skill), with
-    unlocked status for each recipe/option."""
+    unlocked status for each recipe/option. For Hunting, also includes
+    compatible_traps, selected_trap, trapless_enabled, and bait status."""
     if not _bridge_available():
         return json.dumps({"error": "Bridge not reachable."})
     qs = f"?skill={urllib.parse.quote(skill_id)}" if skill_id else ""
@@ -754,9 +756,10 @@ def execute_game_op(op: str, params: dict | None = None) -> str:
     """Execute ANY supported in-game operation live via the bridge.
 
     Supported ops:
-      - Skills: start_action, stop_action, fishing_select_bait,
-        firemaking_bonfire_add, firemaking_bonfire_upgrade,
-        astrology_unlock_node, agility_create_shortcut
+      - Skills: start_action (supports Hunting 'trap'/'trapless'/'use_bait'/'auto_swap'),
+        stop_action, fishing_select_bait, firemaking_bonfire_add,
+        firemaking_bonfire_upgrade, astrology_unlock_node, agility_create_shortcut,
+        hunting_select_trap, hunting_toggle_bait, hunting_toggle_trapless
       - Combat & Gear: combat_fight, combat_dungeon, combat_stop, select_food,
         eat_food, equip, unequip, equip_tool, unequip_tool, swap_loadout,
         select_spell, select_imbuement, toggle_prayer, set_stance, slayer_task
@@ -764,7 +767,10 @@ def execute_game_op(op: str, params: dict | None = None) -> str:
       - Quests: quest_start, quest_submit, quest_confirm, quest_claim
       - Passive: farming_harvest_all, farming_plant_all, farming_water_all,
         farming_purchase_plots, farming_grain_mill, ranching_maintain,
-        ranching_buy_animal, ranching_toggle_treat
+        ranching_buy_land, ranching_buy_enclosure, ranching_upgrade_enclosure,
+        ranching_remove_enclosure, ranching_buy_enclosure_upgrade,
+        ranching_buy_animal, ranching_sell_animal, ranching_toggle_autobuy,
+        ranching_toggle_treat
     """
     if op.strip().lower() not in KNOWN_OPS:
         return json.dumps({"ok": False, "error": f"Unknown op {op!r}", "known_ops": sorted(KNOWN_OPS)})
@@ -774,15 +780,26 @@ def execute_game_op(op: str, params: dict | None = None) -> str:
 
 
 @mcp.tool()
-def start_action(entity_id: str, action_component_id: str = "Action", recipe: str | None = None) -> str:
+def start_action(
+    entity_id: str,
+    action_component_id: str = "Action",
+    recipe: str | None = None,
+    extra_params: dict | None = None,
+) -> str:
     """Start an action in the running game (backwards-compatible shortcut for
     execute_game_op('start_action', ...)). Safe against toggle-off if already
-    running the same rock/tree/target."""
+    running the same rock/tree/target. Optional extra_params can pass e.g.
+    {'trap': 'MelvorBase:BasicSnare', 'use_bait': True} for Hunting or
+    {'path': '...'} for Agility."""
     if not _bridge_available():
         return json.dumps({"ok": False, "error": "Bridge not reachable."})
     payload: dict[str, Any] = {"entity": entity_id, "component": action_component_id}
     if recipe:
         payload["recipe"] = recipe
+    if isinstance(extra_params, dict):
+        for k, v in extra_params.items():
+            if k not in ("entity", "component") or k not in payload:
+                payload[k] = v
     return _bridge_call("/start", payload)
 
 

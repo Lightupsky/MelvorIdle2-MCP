@@ -40,12 +40,30 @@ def active_save() -> Path | None:
     return max(saves, key=lambda p: p.stat().st_mtime)
 
 
+def _find_dotnet_root() -> str | None:
+    if os.environ.get("DOTNET_ROOT"):
+        return os.environ["DOTNET_ROOT"]
+    candidates = [
+        Path.home() / ".dotnet",
+        Path("C:/Program Files/dotnet"),
+        Path("C:/Program Files (x86)/dotnet"),
+    ]
+    for cand in candidates:
+        if (cand / "shared" / "Microsoft.NETCore.App").is_dir():
+            return str(cand)
+    return None
+
+
 def decompress(save_path: Path) -> bytes:
     if not DECOMPRESS_EXE.exists():
         raise FileNotFoundError(
             f"SaveDecompress tool not found at {DECOMPRESS_EXE}. "
             "Build it with: dotnet build tools/SaveDecompress -c Release -o bin"
         )
+    env = os.environ.copy()
+    dotnet_root = _find_dotnet_root()
+    if dotnet_root:
+        env["DOTNET_ROOT"] = dotnet_root
     with tempfile.NamedTemporaryFile(suffix=".raw", delete=False) as tmp:
         tmp_path = Path(tmp.name)
     try:
@@ -53,6 +71,7 @@ def decompress(save_path: Path) -> bytes:
             [str(DECOMPRESS_EXE), str(save_path), str(tmp_path)],
             capture_output=True,
             text=True,
+            env=env,
         )
         if proc.returncode != 0:
             raise RuntimeError(f"SaveDecompress failed: {proc.stderr or proc.stdout}")

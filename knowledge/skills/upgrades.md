@@ -147,9 +147,9 @@
 | `MelvorBase:MudWizardHatU` | Mud Wizard Hat (u) | 17,500 Gold Pieces, Mud Wizard Hat, 60× Gold Bar, 50× Silver Bar, 300× Water Rune, 300× Earth Rune |  |
 | `MelvorBase:MudWizardRobesU` | Mud Wizard Robes (u) | 17,500 Gold Pieces, Mud Wizard Robe, 60× Gold Bar, 50× Silver Bar, 300× Water Rune, 300× Earth Rune |  |
 | `MelvorBase:PlagueheartAmulet` | Plagueheart Amulet | Silver Ruby Amulet, 20× Plaguewing Heart |  |
-| `MelvorBase:RainbowStaff` | Rainbow Staff | Fire Staff, 2× Rainbow Slime | Magic Lv.26 |
+| `MelvorBase:RainbowStaff` | Rainbow Staff | Fire Staff, Rainbow Slime | Magic Lv.26 |
 | `MelvorBase:RanchersChestKey` | Ranchers Chest Key | Ranchers Chest Key Half (a), Ranchers Chest Key Half (b) |  |
-| `MelvorBase:RoyalBeeRing` | Royal Bee Ring | Silver Ruby Ring, 4× Royal Honey |  |
+| `MelvorBase:RoyalBeeRing` | Royal Bee Ring | Silver Ruby Ring, 2× Royal Honey |  |
 | `MelvorBase:RuneBootsU` | Rune Boots (u) | 35,000 Gold Pieces, Rune Boots, 125× Gold Bar, 100× Silver Bar, 30× Runite Bar |  |
 | `MelvorBase:RuneHelmetU` | Rune Helmet (u) | 35,000 Gold Pieces, Rune Helmet, 125× Gold Bar, 100× Silver Bar, 30× Runite Bar |  |
 | `MelvorBase:RunePlatebodyU` | Rune Platebody (u) | 35,000 Gold Pieces, Rune Platebody, 125× Gold Bar, 100× Silver Bar, 30× Runite Bar |  |

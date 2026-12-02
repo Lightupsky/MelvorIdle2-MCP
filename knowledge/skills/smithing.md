@@ -2,19 +2,6 @@
 
 > 实体 ID：`MelvorBase:Smithing` | 组件：`Action` | 配方数：208
 
-## DragonruneGear
-
-| ID | 名称 | 等级 | 经验 | 间隔(s) | 步骤 | 材料 | 产物 | 需求 |
-|---|---|---|---|---|---|---|---|---|
-| `MelvorBase:DragonruneRepairKit` | Dragonrune Repair Kit | 93 | 942 | 2.0 | 10 | 3× Dragonrune Bar, 30× Ironsteel Spike, 30× Fortified String | 8× Dragonrune Repair Kit |  |
-| `MelvorBase:DragonruneSkillet` | Dragonrune Skillet | 94 | 192 | 2.0 | 6 | 2× Dragonrune Bar | 40× Dragonrune Skillet |  |
-
-## IronsteelGear
-
-| ID | 名称 | 等级 | 经验 | 间隔(s) | 步骤 | 材料 | 产物 | 需求 |
-|---|---|---|---|---|---|---|---|---|
-| `MelvorBase:IronsteelRepairKit` | Ironsteel Repair Kit | 57 | 543 | 2.0 | 8 | 30× Ironsteel Spike, 30× Reinforced String | 5× Ironsteel Repair Kit |  |
-
 ## Quests
 
 | ID | 名称 | 等级 | 经验 | 间隔(s) | 步骤 | 材料 | 产物 | 需求 |
@@ -185,6 +172,14 @@
 | `MelvorBase:DragonSpearHead` | Dragon Spear Head | 92 | 330 | 2.0 | 10 | 3× Dragonite Bar | Dragon Spear Head |  |
 | `MelvorBase:RefinedMeteoriteJavelinHead` | Refined Meteorite Javelin Head | 93 | 48 | 2.0 | 2 | Refined Meteorite Bar | 8× Refined Meteorite Javelin Head |  |
 | `MelvorBase:RefinedMeteoriteRod` | Refined Meteorite Rod | 94 | 70 | 2.0 | 1 | Refined Meteorite Bar | 3× Refined Meteorite Rod |  |
+
+## SmithingConsumables
+
+| ID | 名称 | 等级 | 经验 | 间隔(s) | 步骤 | 材料 | 产物 | 需求 |
+|---|---|---|---|---|---|---|---|---|
+| `MelvorBase:IronsteelRepairKit` | Ironsteel Repair Kit | 57 | 543 | 2.0 | 8 | 30× Ironsteel Spike, 30× Reinforced String | 5× Ironsteel Repair Kit |  |
+| `MelvorBase:DragonruneRepairKit` | Dragonrune Repair Kit | 93 | 942 | 2.0 | 10 | 3× Dragonrune Bar, 30× Ironsteel Spike, 30× Fortified String | 8× Dragonrune Repair Kit |  |
+| `MelvorBase:DragonruneSkillet` | Dragonrune Skillet | 94 | 192 | 2.0 | 6 | 2× Dragonrune Bar | 40× Dragonrune Skillet |  |
 
 ## SmithingLanterns
 

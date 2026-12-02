@@ -21,6 +21,7 @@ KNOWN_OPS = {
     # Instant skill helpers
     "stop_action", "fishing_select_bait", "firemaking_bonfire_add",
     "firemaking_bonfire_upgrade", "astrology_unlock_node", "agility_create_shortcut",
+    "hunting_select_trap", "hunting_toggle_bait", "hunting_toggle_trapless",
     # Combat / Equipment / Loadouts / Slayer
     "combat_stop", "select_food", "eat_food", "equip", "unequip",
     "equip_tool", "unequip_tool", "swap_loadout", "select_spell",
@@ -32,7 +33,10 @@ KNOWN_OPS = {
     # Passive
     "farming_harvest_all", "farming_plant_all", "farming_water_all",
     "farming_purchase_plots", "farming_grain_mill",
-    "ranching_maintain", "ranching_buy_animal", "ranching_toggle_treat",
+    "ranching_maintain", "ranching_buy_land", "ranching_buy_enclosure",
+    "ranching_upgrade_enclosure", "ranching_remove_enclosure",
+    "ranching_buy_enclosure_upgrade", "ranching_buy_animal",
+    "ranching_sell_animal", "ranching_toggle_autobuy", "ranching_toggle_treat",
 }
 
 CONTINUOUS_OPS = {"start_action", "combat_fight", "combat_dungeon", "wait"}
@@ -363,6 +367,11 @@ def load_id_sets() -> dict[str, set[str]]:
     ):
         recipe_union |= out.get(rk, set())
     out["AnyRecipe"] = recipe_union
+    out["HuntingTrapItem"] = {
+        _norm_id(o["Id"])
+        for o in objs.get("Item", [])
+        if isinstance(o, dict) and "MelvorBase:HuntingTrap" in (o.get("Capabilities") or {})
+    }
     return out
 
 
@@ -509,6 +518,12 @@ def validate_plan_dict(
     enemies_set = ids.get("Enemy", set())
     areas_set = ids.get("CombatArea", set())
     dungeons_set = ids.get("Dungeon", set())
+    hunting_animals_set = ids.get("HuntingAnimal", set())
+    hunting_traps_set = ids.get("HuntingTrapItem", set())
+    ranch_lands_set = ids.get("RanchingLand", set())
+    ranch_encs_set = ids.get("RanchingEnclosure", set())
+    ranch_upgs_set = ids.get("RanchingEnclosureUpgrade", set())
+    ranch_animals_set = ids.get("RanchingAnimal", set())
     agility_courses = load_agility_index().get("courses", {})
     astro_idx = load_astrology_index()
     ae_hp = int(round(auto_eat_threshold * player_max_hp)) if player_max_hp else None
@@ -545,6 +560,12 @@ def validate_plan_dict(
                 warnings.append(f"{prefix}: recipe {rec!r} not found in standard recipe registries (double-check ID)")
             if ent == "MelvorBase:Thieving" and not safety:
                 warnings.append(f"{prefix}: Thieving step has no safety guard (set min_food_qty / proactive_eat)")
+            if ent == "MelvorBase:Hunting" and params.get("trap"):
+                trap_id = _norm_id(params.get("trap"))
+                if items_set and trap_id not in items_set:
+                    errors.append(f"{prefix}: unknown Hunting trap Item {trap_id!r}")
+                elif hunting_traps_set and trap_id not in hunting_traps_set:
+                    warnings.append(f"{prefix}: item {trap_id!r} does not have HuntingTrap capability")
             if ent == "MelvorBase:Agility":
                 course_meta = agility_courses.get(rec) if rec else None
                 path_param = _norm_id(params.get("path")) if params.get("path") else ""
@@ -643,6 +664,89 @@ def validate_plan_dict(
                 errors.append(f"{prefix}: farming_plant_all requires params.recipe (e.g. 'MelvorBase:Onion')")
             elif recipes_set and rec not in recipes_set:
                 warnings.append(f"{prefix}: farming_plant_all recipe {rec!r} not found in standard recipe registries")
+
+        elif op == "hunting_select_trap":
+            if params.get("animal"):
+                ani = _norm_id(params.get("animal"))
+                if hunting_animals_set and ani not in hunting_animals_set:
+                    errors.append(f"{prefix}: unknown HuntingAnimal {ani!r}")
+            has_setting = any(k in params for k in ("trap", "trapless", "auto_swap"))
+            if not has_setting:
+                errors.append(f"{prefix}: hunting_select_trap requires params.trap, params.trapless, or params.auto_swap")
+            if params.get("trap"):
+                tr = _norm_id(params.get("trap"))
+                if items_set and tr not in items_set:
+                    errors.append(f"{prefix}: unknown trap Item {tr!r}")
+                elif hunting_traps_set and tr not in hunting_traps_set:
+                    warnings.append(f"{prefix}: item {tr!r} does not have HuntingTrap capability")
+
+        elif op in ("hunting_toggle_bait", "hunting_toggle_trapless"):
+            if params.get("animal"):
+                ani = _norm_id(params.get("animal"))
+                if hunting_animals_set and ani not in hunting_animals_set:
+                    errors.append(f"{prefix}: unknown HuntingAnimal {ani!r}")
+
+        elif op in ("ranching_buy_land", "ranching_remove_enclosure"):
+            land = _norm_id(params.get("land"))
+            if not land:
+                errors.append(f"{prefix}: {op} requires params.land (e.g. 'MelvorBase:Land1')")
+            elif ranch_lands_set and land not in ranch_lands_set:
+                errors.append(f"{prefix}: unknown RanchingLand {land!r}")
+
+        elif op == "ranching_buy_enclosure":
+            land = _norm_id(params.get("land"))
+            enc = _norm_id(params.get("enclosure"))
+            if not land or not enc:
+                errors.append(f"{prefix}: ranching_buy_enclosure requires params.land and params.enclosure")
+            else:
+                if ranch_lands_set and land not in ranch_lands_set:
+                    errors.append(f"{prefix}: unknown RanchingLand {land!r}")
+                if ranch_encs_set and enc not in ranch_encs_set:
+                    errors.append(f"{prefix}: unknown RanchingEnclosure {enc!r}")
+
+        elif op == "ranching_upgrade_enclosure":
+            land = _norm_id(params.get("land"))
+            if not land:
+                errors.append(f"{prefix}: ranching_upgrade_enclosure requires params.land")
+            elif ranch_lands_set and land not in ranch_lands_set:
+                errors.append(f"{prefix}: unknown RanchingLand {land!r}")
+            if params.get("enclosure"):
+                enc = _norm_id(params.get("enclosure"))
+                if ranch_encs_set and enc not in ranch_encs_set:
+                    errors.append(f"{prefix}: unknown RanchingEnclosure {enc!r}")
+
+        elif op == "ranching_buy_enclosure_upgrade":
+            land = _norm_id(params.get("land"))
+            upg = _norm_id(params.get("upgrade"))
+            if not land or not upg:
+                errors.append(f"{prefix}: ranching_buy_enclosure_upgrade requires params.land and params.upgrade")
+            else:
+                if ranch_lands_set and land not in ranch_lands_set:
+                    errors.append(f"{prefix}: unknown RanchingLand {land!r}")
+                if ranch_upgs_set and upg not in ranch_upgs_set:
+                    errors.append(f"{prefix}: unknown RanchingEnclosureUpgrade {upg!r}")
+
+        elif op in ("ranching_buy_animal", "ranching_toggle_autobuy"):
+            land = _norm_id(params.get("land"))
+            ani = _norm_id(params.get("animal"))
+            if not land or not ani:
+                errors.append(f"{prefix}: {op} requires params.land and params.animal")
+            else:
+                if ranch_lands_set and land not in ranch_lands_set:
+                    errors.append(f"{prefix}: unknown RanchingLand {land!r}")
+                if ranch_animals_set and ani not in ranch_animals_set:
+                    errors.append(f"{prefix}: unknown RanchingAnimal {ani!r}")
+
+        elif op == "ranching_sell_animal":
+            land = _norm_id(params.get("land"))
+            if not land:
+                errors.append(f"{prefix}: ranching_sell_animal requires params.land")
+            elif ranch_lands_set and land not in ranch_lands_set:
+                errors.append(f"{prefix}: unknown RanchingLand {land!r}")
+            if params.get("animal"):
+                ani = _norm_id(params.get("animal"))
+                if ranch_animals_set and ani not in ranch_animals_set:
+                    errors.append(f"{prefix}: unknown RanchingAnimal {ani!r}")
 
         # Validate `until` on continuous steps
         until = step.get("until")
