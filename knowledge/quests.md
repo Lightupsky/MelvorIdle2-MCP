@@ -2,6 +2,7 @@
 
 > 离线提取自 `MelvorBase.json`，共 **37** 个任务（含 Act 1 / Act 2 主线、后续主线占位、支线任务）。
 > 主线任务按 Act 1 (`MQ1`→`MQ8`) → Act 2 (`MQ9`→`MQ17`) 串行推进；支线任务 (`SideQuests`) 多无前置任务，可与技能练级并行推进。
+> **计划调度避坑**：任务制作/破墙步（如 `CanyonSupport` 10 步、`FortressWall1/2` 50 HP、`ReinforcedWoodcuttersAxe` 25 步）**严禁用 `action_count` 判停**；请用 `{"quest_step_done": {"quest": "MelvorBase:MQ5", "step": "2"}}`（**`step` 必须为字符串**）、`item_gained` 或 `item_qty`（注意任务制造目标只计活跃期新增量）。
 
 ## Act 1（8 个）
 

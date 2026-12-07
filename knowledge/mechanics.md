@@ -22,7 +22,8 @@
 - **Mining（采矿）**：每次挥镐耗时 `BaseInterval`（默认 1.5s），按 `BaseProductChance`（加上工具与修饰符加成）决定是否破岩产出矿石并给经验。
   - **期望单矿耗时** `≈ Interval / ProductChance`（如 Ruby 基础破岩率 5%，1.5s / 0.05 = 30s/个，绝不能用 `xp / interval` 误算！）。
   - 每次挥镐独立判定 `RandomProductsPerHit`（宝石/Geode）。
-- **Woodcutting（伐木）**：每棵树拥有 `BaseMaxHealth`（血量），每次挥斧耗时 `BaseInterval` 并扣血，砍倒获得产物；`RandomProductsPerHit` 每次挥斧判定，`RandomProductsPerCut` 砍倒判定。
+- **Woodcutting（伐木）**：每棵树拥有 `BaseMaxHealth`（血量，如任务墙 `FortressWall1/2` 为 50 HP），每次挥斧耗时 `BaseInterval` 并扣血，砍倒获得产物；`RandomProductsPerHit` 每次挥斧判定，`RandomProductsPerCut` 砍倒判定。**调度注意**：每次挥斧均触发 `ActionPerformed`，不可用 `action_count: 1` 判断砍倒。
+- **Artisan 多步工匠配方（Smithing / Crafting / Fletching 等）**：部分配方带有 `Steps > 1`（如装备 4–8 步、`CanyonSupport` 10 步、`ReinforcedWoodcuttersAxe` 25 步），完成 1 件成品需执行 `Steps` 次子步，每子步耗时 `BaseInterval` 且均触发 `ActionPerformed`。**调度注意**：必须用 `item_qty` / `item_gained` / `quest_step_done` 判停，禁止用 `action_count` 计成品数。
 - **Fishing（钓鱼）**：间隔在 `[BaseMinInterval, BaseMaxInterval]` 随机；成功率为 `FishChance`（否则掉 Junk），从 `RandomProducts` 权重表抽取鱼种，独立判定 `SpecialProducts`。
 - **Hunting（狩猎）**：两阶段（追踪 Tracking + 设陷 Trapping），受 `Tool` / `TrapType` / `PreferredBait` 与各自成功率影响；满足条件可解锁无陷阱（Trapless）。
 - **Thieving（偷窃）**：存在 `Stages` 阶段与 `Perception`（警觉度）；失败会被击晕并受到 `Damage` 伤害（需配食物防暴毙）。
@@ -34,10 +35,10 @@
   - **主线后续（`MQ18`–`MQ27`）**：EA 阶段占位/后续章节。
   - **支线任务（`SideQuests`，10 个）**：大多无前置任务限制，可直接与技能练级并行完成，奖励同样丰厚。
 - 每个任务由若干 **Step** 顺序组成，每个 Step 下有按序执行的 **Task**，Task 包含三类目标：
-  1. **Goals（事件计数型）**：如击杀指定敌人（可限定战斗风格如 Ranged）、采矿/伐木/制作/钓鱼/狩猎/窃取/通关地下城等；
+  1. **Goals（事件计数型）**：如击杀指定敌人（可限定战斗风格如 Ranged）、采矿/伐木/制作/钓鱼/狩猎/窃取/通关地下城等；**仅统计该 Task 变为 `Active` 之后的新增量（仓库原有存货不算）**，且部分任务配方受 `DisplayRequirements: QuestStepActive` 限制（需对应 Step/Task 激活才可开始）。
   2. **ConditionGoals（状态条件型）**：如敏捷技巧等级、占星主节点解锁数；
   3. **Costs（材料/货币提交型）**：需要凑齐物品后调用 `quest_submit`（游戏内 `QuestsComponent.ExecuteTaskCosts`）提交。
-- 所有步骤完成后需调用 `quest_claim`（`QuestsComponent.ClaimRewards`）领取奖励并正式标记完成。
+- 所有步骤完成后需调用 `quest_claim`（`QuestsComponent.ClaimRewards`）领取奖励并正式标记完成。调度器 `quest_step_done` 的 `step` 参数必须为**字符串**（如 `"0"`、`"1"`、`"2"`）。
 
 ## 战斗系统（Combat）
 

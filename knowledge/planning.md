@@ -1,165 +1,126 @@
 # Melvor Idle 2 多维度规划与批处理行动队列指南
 
-> **核心范式（从实时操控 → 多维度规划 + 批处理计划队列）**：
-> Melvor Idle 2 是中长周期多系统联动放置游戏，不需要 Agent 高频轮询。
-> 正确工作流是：**玩家召唤 Agent → 读取最新存档/状态（含任务、专精公会、装备/工具带、被动技能）→ 综合多维度 ROI 编排一串多步骤行动计划（Action Plan）并提交给游戏内置调度器 → Agent 退出休息 → 游戏自动按定时/定次数/定目标执行数小时 → 玩家稍后召唤 Agent 验收并规划下一轮！**
-
-- **可视化调度手账**：游戏运行时直接打开 `http://127.0.0.1:17817/`（`v2.2+` 桥接内嵌），或运行 `StartDashboard.ps1` 打开 `http://127.0.0.1:17818/`（支持离线存档回退）。
-- **EA 兼容性检查**：游戏更新后先调用 `get_bridge_health()` 确认桥接状态；若出现 `degraded`/`incompatible`，查看 `logs/melvor2_compat_report.json` 并运行 `extract_offline.py && generate.py` 刷新离线数据。
+> **核心范式**：玩家召唤 Agent → 读取状态/存档 → 综合多维度 ROI 编排 **Action Plan** 并通过 `set_action_plan` 下发给游戏内置调度器 → Agent 退出 → 游戏自动执行数小时 → 玩家稍后验收并规划下一轮。
+> - **可视化手账**：游戏运行时访问 `http://127.0.0.1:17817/`（或 `StartDashboard.ps1` → `17818` 离线回退）。
+> - **EA 自检**：版本更新后先调 `get_bridge_health()`；若 `degraded`/`incompatible`，查 `logs/melvor2_compat_report.json` 并运行 `extract_offline.py && generate.py`。
 
 ---
 
-## 一、标准规划工作流
+## 一、标准 4 步规划流程
 
-1. **全景盘点（先读存档/状态，切忌拍脑袋）**：
-   - `get_plan_status`：查看上一轮计划完成情况、耗时、计数与中止原因。
-   - `get_game_state` + `get_bank_items` + `get_quests(state_filter="active")` + `get_equipment_and_setup`：掌握技能等级、GP、仓库存货、当前装备/工具带、篝火、宠物、敏捷技巧与任务卡点。
-   - **`get_mastery_tasks()`**：检查 25 项技能的 **专精公会（Mastery Guild）段位、距离下一段位所需点数与下一段位永久加成**！
-2. **多维度联合决策（6 大维度并行考量）**：
-   - 详见下方 **「二、六大规划维度与 ROI 决策框架」**，确保每一轮计划不只盯着单一技能升级，而是把**主线任务 + 专精任务速刷 + 装备/工具带/套装升级 + 被动技能维护 + 全局永久加成**拧成一股绳。
-3. **查表校验**：
-   - `browse_knowledge("quests")` / `browse_knowledge("mastery")` / `browse_knowledge("skills:<name>")` / `search_knowledge(query)` 核实配方 ID、材料链、套装属性与商店真实价格。
-   - 查 `interlinks.md` 确认上游采集量足够覆盖下游消耗与任务提交。
-4. **验证与下发**：
-   - `validate_plan(plan)` 离线静态校验所有 ID、参数与战斗/偷窃安全守卫。
-   - `set_action_plan(plan)` 下发（游戏关闭时自动写入 `melvor2_plan.json` 待启动）。
-   - **保底尾步原则**：队列最后一步始终放置可持续数小时的长周期采集/训练/观星步，防止队列跑空发呆。
+1. **全景盘点**：`get_plan_status` → `get_game_state` + `get_bank_items` + `get_quests(state_filter="active")` + `get_equipment_and_setup` + `get_mastery_tasks()` + `get_astrology()`。
+2. **查表核实**：用 `browse_knowledge` / `search_knowledge` 核实配方 ID、材料链、装备/技能门槛与**在售商店 ID**（`get_live_shop`）。
+3. **静态校验**：必调 `validate_plan(plan)`，消除所有 `errors` 与高风险 `warnings`。
+4. **下发与保底**：`set_action_plan(plan)`（游戏关闭时自动落盘 `pending_start`）。**最后一步务必放长周期保底步**（如采集/垂钓/观星 1–4h），防止队列跑空发呆。
 
 ---
 
-## 二、六大规划维度与 ROI 决策框架
+## 二、`until` 停止条件规范与高频避坑（必读）
 
-制定每一轮 2–8 小时行动计划时，按以下六个维度逐一扫查：
+> 默认 `until_mode: "any"`（满足**任一**条件即切下一步）；设为 `"all"` 才需全部满足。
 
-### 维度 1：主线与支线任务（Quests — 最高单次收益与系统解锁）
-- **Act 1 主线**：`MQ1` (Ranged/石箭) → `MQ2` (Fishing 6, Smithing 6) → `MQ3` (WC 10, Mining 10, Fishing 23, Cooking 27) → `MQ4` (Smithing 12, Crafting 12) → `MQ5` (Mining 18, RC 20, Smithing 22, Crafting 25, 战斗 Lv25) → `MQ6` (WC 25, Smithing 25, 10× Silver Bar) → `MQ7` (Farming 21, Cooking 23, WC 30, FM 30, 战斗 Lv35) → `MQ8` (WC 39, FM 39, 战斗 Lv39 Pinnacle Boss)。
-- **Act 2 主线**：`MQ9` (Smithing 35, Hunting 35, Cooking 40) → `MQ10` (Thieving 32, FM 42, Crafting/WC/Hunting 45, Beastcrafting 20, 解锁 Silted Oasis) → `MQ11`–`MQ17`（45→65+）。
-- **规划要点**：
-  - 满足门槛时优先把「备料 → 制作/击杀 → `quest_submit` → `quest_claim`」串成闭环。
-  - 注意检查任务专属前置机制（如 `MQ5` 采硫磺需先做 `SulfurProtectionGloves` 装备到工具带，且需要 `MQ5 Step 0` 处于活跃状态）。
-  - 同等级段的 `SideQuests`（支线任务）可穿插进练级路线顺带领奖。
+### 1. 场景 → 正确 `until` 速查表
 
-### 维度 2：技能专精公会任务（Mastery Guild Tasks — 长期效率的隐形倍增器）
-> 完整段位表见 `browse_knowledge("mastery")`，实时/离线进度用 `get_mastery_tasks(skill=...)` 查询。
+| 场景 | 推荐 `until` 写法 | 禁止 / 避坑 |
+|---|---|---|
+| **任务制作/破墙/击杀步**（如 `CanyonSupport`、`FortressWall2`） | `{"quest_step_done": {"quest": "MelvorBase:MQ5", "step": "2"}}` | **严禁用 `action_count`**！多步工匠（`Steps>1`）与伐木墙（`BaseMaxHealth>1`）每次子步/挥斧都计 1 次 `action_count`，会提前 10×–50× 中断；且 **`step` 必须是字符串 `"0"/"1"/"2"`**（不可写数字 `0`） |
+| **任务中段单步**（如 MQ6 `FortressWall1`、`ReinforcedWoodcuttersAxe`） | 破墙用 `{"item_gained": {"item": "MelvorBase:WillowLog", "amount": 20}, "until_exhausted": true}`；造单件用 `{"item_qty": {"item": "MelvorBase:ReinforcedWoodcuttersAxe", "gte": 1}}` | 仓库已有旧存货时，任务制造 Goal **只计该 Task 激活后的新增量**，用 `quest_step_done` 或 `item_gained`，勿用 `item_qty` |
+| **下游依赖的前置备料/冲级步**（如凑 200 锭买工具、冲 Smithing 50 解占星） | `{"item_qty": {"item": "MelvorBase:AdamantiteBar", "gte": 200}, "until_exhausted": true}` 或 `{"skill_level": {"skill": "MelvorBase:Smithing", "gte": 50}}` | **勿在 `until_mode:"any"` 下混加过短的 `duration_seconds` 或 `action_count`**，否则提前超时会导致下游 `shop_buy` / `astrology_unlock_node` 全部失败 |
+| **单步配方定次/清库存**（如烧木、单步熔炼、烹饪） | `{"item_gained": {"item": "...", "amount": 100}, "until_exhausted": true}` 或纯清仓 `{"until_exhausted": true}` | 多步护甲/武器（`Steps: 4–8`）同样用 `item_qty` / `item_gained` / `skill_level` / `duration_seconds`，勿用 `action_count` |
+| **纯定时挂机 / 战斗击杀 / 地下城** | `{"duration_seconds": 3600}` / `{"kill_count": 10}` / `{"dungeon_count": 3}` | 战斗/偷窃/灵巧步必须配 `select_food` + `safety` |
 
-- **机制**：25 项技能各自拥有独立专精公会（共 3,251 项激活任务），按难度给点：`Novice` (1pt) / `Easy` (2pt) / `Adept` (3pt) / `Intermediate` (5pt) / `Hard` (8pt) / `Expert` (12pt)。
-- **关键段位质变阈值**：
-  - **Rank 2（仅需总点数 5%！）**：几乎所有技能永久 **`+10% XP Gained`**！通常只需 10–15 分钟扫一轮 `Novice` / `Easy` 任务即可拿到。
-  - **Rank 3（10%）**：核心效率质变，例如：
-    - `Mining`：`+5% Doubling Chance`
-    - `Woodcutting`：`+10% Double Damage Chance`
-    - `Cooking`：**`+30 FlatProficiency`**（0.11.7alpha 实装！）
-    - `Smithing` / `Crafting` / `Fishing` 等均提供高价值保留/双倍/速度加成。
-  - **Rank 4（20%）**：关键商店/机制解锁（如 Cooking 解锁 Shop 购买 Recipe Bases，Woodcutting 每次挥斧额外 +1 产物）。
-  - **Rank 5（40%）**：**额外解锁 +1 个技能工具带槽位（Toolbelt Slot）+ 再加 10% XP**！
-- **黄金规划法则（“先扫专精，再长挂机”）**：
-  - 每次准备对某个技能安排 ≥ 1 小时的冲级/刷料前，先调用 `get_mastery_tasks(skill="...", max_category="Easy")`：
-  - 若距离 Rank 2 或 Rank 3 仅差 5–20 点，**优先在队列前段插入 2–5 个低成本 Novice/Easy 专精任务步**（比如顺手敲 50–200 次未刷过的低级矿石/树木、烧几组低级原木、做几件低级锻造/工艺品），把 Rank 2/3 拿到手后再进入主力挂机步！
-  - 在多配方均可练级时，优先选择**同时推进未完成专精任务**的配方（一鱼两吃）。
+### 2. 简易正反示例
 
-### 维度 3：工具带、装备套装与敏捷奖章商店（Toolbelt & 42 Equipment Sets）
-> 全部 42 套装备套装加成与 124 项物品升级见 `browse_knowledge("skills:upgrades")`。
+```json
+// ✅ 正确：多步任务制作（CanyonSupport Steps=10）+ 字符串 step + 任务闭环
+{
+  "label": "MQ5 制作剩余 CanyonSupport",
+  "op": "start_action",
+  "params": { "entity": "MelvorBase:Crafting", "recipe": "MelvorBase:CanyonSupport" },
+  "until": { "quest_step_done": { "quest": "MelvorBase:MQ5", "step": "2" }, "duration_seconds": 600 }
+}
+// ❌ 错误：until: { "action_count": 10 } → 10 个子步只做出 1 件即提前切走！
+// ❌ 错误：quest_step_done: { "quest": "MelvorBase:MQ5", "step": 2 } → step 必须是字符串 "2"！
+```
 
-- **工具带升级闭环**：技能升级或攒够 GP 后，在队列中直接串联 `shop_buy` → `equip_tool`（或锻造更高阶工具 → `equip_tool`），立即加速后续所有采集步。
-- **技能套装（3 件套触发）**：
-  - 敏捷奖章商店（0.11.7alpha 已按 11 个技能子分类整理）出售 Novice / Intermediate / Elite **Mining / Woodcutting / Fishing 套装**与工匠手套（I / II），3 件即触发套装效果（如 Intermediate Mining `+20% Geode`、Elite Mining `+5% Doubling`、Elite Fishing `+20% Special`、Graceful Agility `-6% 间隔`）。
-  - 战斗套装如 Dawnsteel（+Light）、各元素 Wizard 套装（符文保留）在对应阶段收益极高。
-- **商店核心优先级**：`Auto-Eat`（自动进食）→ `Bank Capacity`（银行格子，避免爆仓丢掉落）→ 工具升级 → 关键技能加成。
+```json
+// ✅ 正确：前置冲级 + 买商店 + 解占星（不加过短 action_count/duration 截断）
+[
+  {
+    "label": "锻造冲破 Smithing Lv.50",
+    "op": "start_action",
+    "params": { "entity": "MelvorBase:Smithing", "recipe": "MelvorBase:MithrilPlatebody" },
+    "until": { "skill_level": { "skill": "MelvorBase:Smithing", "gte": 50 }, "until_exhausted": true }
+  },
+  { "label": "买锻造仓库 II", "op": "shop_buy", "params": { "purchase": "MelvorBase:BankSpaceSmithing2", "skip_if_purchased": true } },
+  { "label": "解占星 IridanA3", "op": "astrology_unlock_node", "params": { "constellation": "MelvorBase:Iridan", "node": "MelvorBase:IridanA3", "skip_if_unlocked": true } }
+]
+```
 
-### 维度 4：全局与技能永久加成（Astrology / Bonfire / Journal / Heist / Pets）
-- **Astrology（占星，12 星座 / 240 节点）**：
-  - 调用 **`get_astrology(constellation=...)`** 可直接读取（实时或离线）每个星座当前累计知识（`knowledge`）、已解锁次/主节点 ID、**空闲可解锁槽位**与**下一级次节点知识阈值**（详见 `browse_knowledge("skills:astrology")`）。
-  - 规则：次节点按累计知识阈值解锁（不扣除知识），每解锁 4 个次节点免费获赠 1 个主节点名额；可直接用 `op: "astrology_unlock_node"` 点出高 ROI 永久加成节点！
-- **Firemaking（生火篝火 & 祈祷核心，0.11.8alpha 更新）**：升级与维持篝火可提供持续全局/技能增益；烧木练级同时清理 Firemaking 专精任务与篝火升级。`0.11.8alpha` 起可燃烧 `BlessedCore`（需 Firemaking + Smithing Lv.72，产 20× Molten Glass + 320 Prayer Points）与 `BlessedIronCore`（Lv.82，产 40× Molten Glass + 360 Prayer Points）。
-- **Hunting 图鉴 & 陷阱（0.11.7alpha–0.11.8alpha 加强）**：基础陷阱现已内置失败保底 `+2% FlatTrappingSuccessChance`；支持 `hunting_select_trap` / `hunting_toggle_bait` / `hunting_toggle_trapless`（或 `start_action` 直接传 `trap` 参数）切换陷阱与诱饵；刷齐不同猎物与稀有亚种可提升 `HuntingJournalBonus`（24 项永久加成）。
-- **Thieving 劫案加成与分散事件**：推进不同地点偷窃可解锁 `ThievingHeistBonus`（16 项）与专属 Distractions。
-- **Agility（敏捷 / 灵巧）**：5 项技巧（`Climbing`/`Jumping`/`Balancing`/`Swimming`/`Tumbling`）经验独立累计，同时产出 Agility Marks 购买全技能套装与手套。**注意：敏捷障碍失败会扣血且死亡会随机销毁一件敏捷工具带装备**，详见下方「维度 6：死亡风险与主动智能自动进食」。
+### 3. 全量 `until` 字段速查
+- `duration_seconds`: 运行满 N 秒
+- `item_qty`: `{ "item": "MelvorBase:...", "gte": 200 }`（或 `"lte": 0`）
+- `item_gained`: `{ "item": "MelvorBase:...", "amount": 50 }`（本步净增量）
+- `skill_level`: `{ "skill": "MelvorBase:Mining", "gte": 65 }`
+- `quest_step_done`: `{ "quest": "MelvorBase:MQ6", "step": "1" }`（**`step` 为字符串**）
+- `kill_count` / `dungeon_count`: 击杀满 N 只 / 通关满 N 次
+- `until_exhausted`: `true`（材料耗尽或游戏自动停步时平滑推进）
+- `action_count` / `sub_action_count`: **仅适用于 1 步配方或纯计时外计数**；多步工匠（`Steps>1`）与多血量伐木禁止用来计成品数！
 
-### 维度 5：被动零占位技能（Farming & Ranching）
-- **完全不占主动作槽**：在队列开头及每 1.5–2 小时穿插瞬间步骤：`farming_harvest_all` → `farming_plant_all` → `farming_water_all` → `ranching_maintain`（并可用 `ranching_buy_land` / `ranching_buy_enclosure` / `ranching_upgrade_enclosure` / `ranching_buy_enclosure_upgrade` / `ranching_buy_animal` 扩建牧场；`0.11.8alpha` 已修复牧场围栏升级加成生效问题）。
-- **0.11.7alpha 利好**：27 种农作物与堆肥的 **自动化解锁消耗（`AutomationCosts`）大幅下调约 30–50%**（如 Onion/Compost/Penril 仅需 1 个、Wheat 3 个），更早即可开启农田全自动循环！
-- 牧场产出的皮革/毛料/食材直接反哺 Crafting / Cooking / 任务提交。
+### 4. 其他高频避坑清单
+- **占星解锁**：`free_minor_slots > 0` 不等于可解锁——每个节点有独立技能等级门槛！必须只解锁 `get_astrology()` 返回的 `unlockable_minor_nodes` / `unlockable_major_nodes`（或在计划前段先练满等级），并带 `skip_if_unlocked: true`。
+- **商店购买**：游戏已下架 38 个旧版一体工具 ID（如 `MithrilPickaxe`、`SteelFishingRod`），只用 `get_live_shop()` 或 `search_knowledge(..., kind="shop")` 中的在售 ID，并带 `skip_if_purchased: true`（可配 `buy_prereqs: true`）。
+- **装备穿戴**：穿戴前核实等级门槛（如 Steel 武器需 Attack 30、Steel 防具需 Defence 30、Mithril 需 40）；部分烹饪品需高 Cooking（如 `Tuna` 需 Cooking 82，未达标时可直接 `bank_sell` 生鱼）。
+- **任务配方显隐**：带 `DisplayRequirements: QuestStepActive` 的配方（如 `SteelRockAnchor`、`ReinforcedWoodcuttersAxe`）必须等对应任务 Step/Task 变为 `Active` 后才能启动。
 
-### 维度 6：战斗 / 灵巧 / 偷窃死亡风险与主动智能自动进食（Proactive Auto-Eat）
-- **多目标协同**：打怪尽量同时满足「主线/支线击杀目标 + Slayer 屠魔任务 + 敌人掉落材料 + 战斗技能专精任务（`get_mastery_tasks` 现已完整展示战斗等级区间与敌我流派条件）」。
-- **自带 Auto-Eat 的盲区（极其重要！）**：
-  - 游戏自带 Auto-Eat 默认仅在 **25% Max HP**（Auto Eat 2 = 30%，Auto Eat 3 = 35%）时触发。
-  - **灵巧（Agility）障碍失败伤害（Max Hit）**、部分偷窃目标与高伤敌人的单次 Max Hit 往往**高于自带 Auto-Eat 血线**（例如 500 Max HP 时自带阈值仅 125 HP，而 `Climb5` 单次 Max Hit 高达 147、`Climb6` 高达 195！）。此时仅靠游戏自带 Auto-Eat **随时会被一击秒杀**（灵巧死亡还会**随机销毁工具带装备**）！
-- **双保险应对策略（`v2.3.0+` 调度器与静态校验已全面支持）**：
-  1. **求稳路线（优先推荐）**：查 `browse_knowledge("skills:agility")` 的 **Max Hit** 列，只选择 `Max Hit < 内置 Auto-Eat 阈值血量` 的赛道，或先修捷径 / 提升 Hitpoints 与 Auto Eat 档位。
-  2. **主动智能自动进食（Proactive Smart Auto-Eat）**：当 `内置 Auto-Eat 血线 ≤ Max Hit < Max HP` 且食物充足时，可在步骤 `safety` 中开启：
+---
+
+## 三、六大规划维度与 ROI 决策框架
+
+1. **主线与支线任务（Quests）**：最高单次 GP/材料/区域解锁收益。Act 1 (`MQ1`→`MQ8`) → Act 2 (`MQ9`→`MQ17`) 串行推进，满足门槛优先串联「备料 → 目标 → `quest_confirm` / `quest_submit` → `quest_claim` → `quest_start` 下一主线」。
+2. **专精公会任务（Mastery Guild）**（“先扫专精，再长挂机”）：
+   - 准备某技能挂机 ≥1h 前，先查 `get_mastery_tasks(skill="...", max_category="Easy")`。
+   - **Rank 2（5% 点数）**：几乎全技能永久 **`+10% XP`**（10–15 分钟速刷 Novice/Easy 即可拿）。
+   - **Rank 3（10%）**：核心效率质变（如 Mining +5% 双倍、Woodcutting +10% 双倍伤害、Cooking +30 熟练度）。
+   - **Rank 5（40%）**：额外解锁 **+1 工具带槽位 + 10% XP**。
+3. **工具带、套装与商店**：优先顺序 `Auto-Eat` → `Bank Capacity`（防爆仓）→ 工具配件升级（`*Head`/`*Handle`/`*Pole`/`*Reel` + `equip_tool`）→ 技能套装（3 件套触发，见 `skills:upgrades`）。
+4. **全局永久加成**：
+   - **占星**：次节点按累计知识给槽（不扣知识），每解 4 个次节点赠 1 个主节点名额；点出高 ROI 节点。
+   - **生火篝火 & 祈祷核心**：挂生火前 `firemaking_bonfire_add` 续篝火；Lv.72/82 可烧 `BlessedCore` / `BlessedIronCore`。
+   - **狩猎 / 偷窃 / 敏捷**：狩猎支持 `start_action` 直传 `trap` / `use_bait` / `auto_swap`；偷窃注意眩晕扣血；敏捷注意 Max Hit 死亡风险。
+5. **被动零占位技能（Farming & Ranching）**：完全不占主动作槽！队列开头及每 2–3 小时穿插：`farming_harvest_all` → `farming_plant_all` → `farming_water_all` → `ranching_maintain`（可扩建围栏/升阶/买动物）。
+6. **战斗 / 灵巧 / 偷窃安全守卫（Proactive Auto-Eat）**：
+   - 游戏内置 Auto-Eat 默认仅在 **25% Max HP**（2 档 30% / 3 档 35%）触发。**灵巧障碍 Max Hit 常高于内置血线，单靠内置会暴毙并销毁工具带装备！**
+   - 优先选 `Max Hit < 内置血线` 的赛道；若 `内置血线 ≤ Max Hit < Max HP`，必须先 `select_food` 并开启主动进食：
      ```json
-     "safety": {
-       "proactive_eat": true,
-       "min_food_qty": 100,
-       "eat_buffer": 20,
-       "stop_on_low_food": true
-     }
+     "safety": { "proactive_eat": true, "min_food_qty": 100, "eat_buffer": 20, "stop_on_low_food": true }
      ```
-     - **启动前预检与预补血**：调度器会实时计算赛道/路线的实际最高伤害 `courseMaxHit`（自动跳过已修捷径的障碍）；若 `courseMaxHit >= Max HP` 直接拒跑防秒杀；否则先调用 `ManualEat()` 把血线补至 `min(Max HP, courseMaxHit + eat_buffer)` 才启动动作！
-     - **事件驱动即时补血**：调度器直接订阅 `Combat.Player.GlobalHealth.SelfCurrentChanged`，**每次扣血当帧同步调用 `ManualEat()`** 将血线拉回安全阈值以上；一旦食物低于 `min_food_qty` 或补血失败，立即停步并暂停队列！
-  3. 凡 `combat_fight` / `combat_dungeon` / `MelvorBase:Thieving` / `MelvorBase:Agility` 步骤，必须先 `select_food` 确认食物充足，并配置 `safety` 守卫（还可选配 `eat_below_hp`、`eat_below_hp_percent`、`abort_below_hp`）。
+     调度器会在启动前预检 Max Hit 并预补血，且在扣血当帧即时 `ManualEat()`，缺粮立即安全暂停。
 
 ---
 
-## 三、批处理计划（Action Plan）编排规范
-
-一个 Plan JSON 由 `name`、`pause_on_manual_override`（默认 `true`）和有序的 `steps` 列表组成：
+## 四、Plan JSON 顶层结构示例
 
 ```json
 {
-  "name": "农田维护 + 采矿专精冲 Rank 3 + MQ6 银锭闭环",
+  "name": "多维续跑计划",
   "pause_on_manual_override": true,
+  "safety": { "min_food_qty": 80, "stop_on_low_food": true },
+  "failure_policy": {
+    "max_consecutive_failures": 5,
+    "max_total_failures": 10,
+    "pause_on_threshold": true,
+    "auto_triage": true
+  },
   "steps": [
+    { "label": "农田收割", "op": "farming_harvest_all" },
+    { "label": "牧场维护", "op": "ranching_maintain" },
     {
-      "label": "收割并维护农田与牧场",
-      "op": "farming_harvest_all"
-    },
-    {
-      "label": "牧场一键照料",
-      "op": "ranching_maintain"
-    },
-    {
-      "label": "专精速刷：采锡矿补齐 Novice 任务冲 Rank 3",
+      "label": "长周期保底：远洋钓场 TunaRun 2h",
       "op": "start_action",
-      "params": { "entity": "MelvorBase:Mining", "component": "Action", "recipe": "MelvorBase:TinOre" },
-      "until": { "item_gained": { "item": "MelvorBase:TinOre", "amount": 100 }, "duration_seconds": 900 }
-    },
-    {
-      "label": "采银矿直到仓库有 200 个",
-      "op": "start_action",
-      "params": { "entity": "MelvorBase:Mining", "component": "Action", "recipe": "MelvorBase:SilverOre" },
-      "until": { "item_qty": { "item": "MelvorBase:SilverOre", "gte": 200 }, "duration_seconds": 3600 }
-    },
-    {
-      "label": "锻造 100 次银锭",
-      "op": "start_action",
-      "params": { "entity": "MelvorBase:Smithing", "component": "Action", "recipe": "MelvorBase:SilverBar" },
-      "until": { "action_count": 100, "until_exhausted": true }
-    },
-    {
-      "label": "提交 MQ6 任务材料",
-      "op": "quest_submit",
-      "params": { "quest": "MelvorBase:MQ6" }
-    },
-    {
-      "label": "长期保底挂机：继续采红宝石",
-      "op": "start_action",
-      "params": { "entity": "MelvorBase:Mining", "component": "Action", "recipe": "MelvorBase:Ruby" },
-      "until": { "duration_seconds": 28800 }
+      "params": { "entity": "MelvorBase:Fishing", "recipe": "MelvorBase:TunaRun" },
+      "until": { "duration_seconds": 7200 }
     }
   ]
 }
 ```
-
-### 支持的停止条件（`until`，默认满足**任一**条件即进入下一步；设置 `"until_mode": "all"` 则需全部满足）
-- `duration_seconds`: 运行满 N 秒
-- `action_count`: 主动作完成满 N 次（基于 `GameEventBus.ActionPerformed` 精确计数，忽略子挥击）
-- `sub_action_count`: 子动作（如采矿每次挥镐/伐木每次挥斧）满 N 次
-- `kill_count`: 击杀敌人满 N 只（基于 `Enemy.Killed`）
-- `dungeon_count`: 通关地下城满 N 次（基于 `CombatAreas.DungeonCompleted`）
-- `item_qty`: `{ "item": "MelvorBase:...", "gte": 200 }` 或 `{ "item": "...", "lte": 0 }`
-- `item_gained`: `{ "item": "MelvorBase:...", "amount": 50 }`（相对本步开始时的净增量）
-- `skill_level`: `{ "skill": "Mining", "gte": 65 }`
-- `quest_step_done`: `{ "quest": "MelvorBase:MQ6", "step": 0 }`（等待指定任务步骤完成）
-- `until_exhausted`: `true`（当游戏自身停止动作时——如材料用完——自动平滑推进到下一步）

@@ -1,5 +1,28 @@
 # Changelog — Melvor2-MCP
 
+## V0.0.5-0118a (2026-12-08)
+
+> **MCP 插件版本**：`V0.0.5`（共 31 个 MCP 工具）  
+> **适配游戏版本**：`Melvor Idle 2 v0.11.8-alpha`（`0118a`，Godot 4.7.2 / `SaveVersion 33`）  
+> **内置桥接版本**：`Melvor2BridgeHook v2.5.0`
+
+### 核心更新内容
+- **商店购买（`shop_buy` / `/shop`）全面可靠化**：
+  - 修复 `StateQueries` 误读不存在的 `CostTracker.CanAfford` 导致 `can_afford` 恒为 `false` 的问题，改为精准读取 `BaseCostTracker.MaxAffordable >= 1` 并输出真实 `missing_requirements` / `missing_costs`。
+  - `generate.py` 新增 `knowledge/data/shop_index.json`，过滤 38 件已下架/废弃旧版 `ShopPurchase`（保留 461 件在售商品）；`OpShopBuy` 拦截废弃 ID、支持 `skip_if_purchased` 幂等跳过、`buy_prereqs` 前置链自动补买与 `max` 购买；`get_live_shop` 支持离线存档回退。
+- **占星解锁与配方切换稳定性修复**：
+  - 修复 `OpStartAction` 配方切换失败时仍返回 `ok=true` 导致遗留动作持续消耗材料并触发伪 `manual_override` 暂停的问题；`PlanScheduler.AdvanceStep` 在有限步结束时自动停止残留动作。
+  - 修复 `OpAstrologyUnlockNode` 自动识别主/次节点与 `skip_if_unlocked` 幂等；`/astrology` 与离线占星新增 `blocked_minor_nodes` / `blocked_major_nodes` 区分「空槽」与「满足技能等级要求」。
+  - 修复 `OpQuestStart` / `OpQuestClaim` 幂等性并在 `ExecuteOp` / `DispatchStep` 增加异常隔离，防止单步游戏逻辑异常（如重复启动进行中任务）误触发 `CompatibilityGuard` 熔断器。
+- **新增失败累积监控与 Agent 自动排查/修订机制（MCP 工具增至 31 个）**：
+  - 新增 `melvor2_mcp/triage.py` 后台守护与 `PlanScheduler.FailurePolicy`（连续/累计失败阈值、冷却、最大自动修订次数、跨进程锁与 `melvor2_failure_report.json`），支持自动拉起 Agent 排查并修订计划。
+  - 新增 3 个 MCP 工具：`get_failure_recovery_status`、`configure_failure_recovery`、`trigger_agent_triage`。
+- **静态校验与面向智能体文档重构**：
+  - `plan_validator.py` 接入实时/离线玩家上下文，拦截废弃商店 ID、顺序错乱前置链、未达标占星节点、`DisplayRequirements` 与 `until_mode="any"` 截断风险。
+  - 重构精简 `knowledge/planning.md`（压缩 34%，首屏置顶 `until` 停止条件速查表与正反示例），并在 `AGENTS.md`、`mechanics.md`、`quests.md`、`astrology.md` 及 `set_action_plan` docstring 明确多步工匠（`Steps > 1`）/ 多血量伐木禁止用 `action_count`、`quest_step_done.step` 必须为字符串等编排铁律。
+
+---
+
 ## V0.0.4-0118a (2026-12-02)
 
 > **MCP 插件版本**：`V0.0.4`（共 28 个 MCP 工具）  

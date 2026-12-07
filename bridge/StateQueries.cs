@@ -265,15 +265,14 @@ namespace Melvor2Bridge
                                     }
                                 }
                                 bool hasCosts = Bridge.Prop(task, "HasCosts") is bool hc && hc;
-                                bool canAfford = false;
+                                bool canAfford = !hasCosts;
                                 if (hasCosts)
                                 {
                                     try
                                     {
                                         var getTracker = qComp.GetType().GetMethod("GetStepCostsTracker");
                                         var tracker = getTracker?.Invoke(qComp, new[] { task });
-                                        if (tracker != null && Bridge.Prop(tracker, "CanAfford") is bool ca)
-                                            canAfford = ca;
+                                        canAfford = IsTrackerAffordable(tracker, 1);
                                     }
                                     catch { }
                                 }
@@ -426,6 +425,108 @@ namespace Melvor2Bridge
             return opts;
         }
 
+        internal static int GetTrackerMaxAffordable(object tracker)
+        {
+            if (tracker == null) return 0;
+            if (Bridge.Prop(tracker, "CanAfford") is bool ca)
+                return ca ? 1 : 0;
+            var ma = Bridge.Prop(tracker, "MaxAffordable");
+            if (ma != null)
+            {
+                try { return Convert.ToInt32(ma, CultureInfo.InvariantCulture); }
+                catch { }
+            }
+            return 0;
+        }
+
+        internal static bool IsTrackerAffordable(object tracker, int qty = 1)
+            => tracker != null && GetTrackerMaxAffordable(tracker) >= Math.Max(1, qty);
+
+        internal static List<string> DescribeUnmetConditions(object condGroup)
+        {
+            var unmet = new List<string>();
+            if (condGroup == null) return unmet;
+            var conds = Bridge.Prop(condGroup, "Conditions") as IEnumerable;
+            if (conds == null) return unmet;
+            foreach (var c in conds)
+            {
+                if (c == null) continue;
+                bool isMet = Bridge.Prop(c, "IsMet") is bool m && m;
+                if (isMet) continue;
+                string desc = null;
+                try { desc = c.GetType().GetMethod("GetDescriptionText", Type.EmptyTypes)?.Invoke(c, null)?.ToString(); }
+                catch { }
+                if (string.IsNullOrWhiteSpace(desc))
+                {
+                    var spReq = Bridge.Prop(c, "ShopPurchase");
+                    if (spReq != null)
+                        desc = $"Requires ShopPurchase {Bridge.Prop(spReq, "Id")}";
+                    else
+                        desc = c.GetType().Name;
+                }
+                unmet.Add(desc);
+            }
+            return unmet;
+        }
+
+        internal static void ReadCostTrackerDetails(
+            object tracker,
+            int qty,
+            out List<Dictionary<string, object>> currencies,
+            out List<Dictionary<string, object>> items,
+            out List<string> shortages)
+        {
+            currencies = new List<Dictionary<string, object>>();
+            items = new List<Dictionary<string, object>>();
+            shortages = new List<string>();
+            if (tracker == null) return;
+            long mult = Math.Max(1, qty);
+
+            if (Bridge.Prop(tracker, "Currencies") is IEnumerable curList)
+            {
+                foreach (var ct in curList)
+                {
+                    if (ct == null) continue;
+                    var cur = Bridge.Prop(ct, "Currency");
+                    string cid = Bridge.Prop(cur, "Id")?.ToString() ?? cur?.ToString() ?? "";
+                    long perUnit = Convert.ToInt64(Bridge.Prop(ct, "Quantity") ?? 0, CultureInfo.InvariantCulture);
+                    long need = perUnit * mult;
+                    long have = Convert.ToInt64(Bridge.Prop(ct, "CurrentQuantity") ?? 0, CultureInfo.InvariantCulture);
+                    currencies.Add(new Dictionary<string, object>
+                    {
+                        ["currency"] = cid,
+                        ["quantity"] = perUnit,
+                        ["have"] = have,
+                        ["affordable"] = have >= need
+                    });
+                    if (have < need)
+                        shortages.Add($"{cid} (need {need}, have {have})");
+                }
+            }
+
+            if (Bridge.Prop(tracker, "Items") is IEnumerable itemList)
+            {
+                foreach (var it in itemList)
+                {
+                    if (it == null) continue;
+                    var itemObj = Bridge.Prop(it, "Item");
+                    string iid = Bridge.Prop(itemObj, "Id")?.ToString() ?? itemObj?.ToString() ?? "";
+                    long perUnit = Convert.ToInt64(Bridge.Prop(it, "Quantity") ?? 0, CultureInfo.InvariantCulture);
+                    long need = perUnit * mult;
+                    long have = Convert.ToInt64(Bridge.Prop(it, "CurrentQuantity") ?? 0, CultureInfo.InvariantCulture);
+                    items.Add(new Dictionary<string, object>
+                    {
+                        ["item"] = iid,
+                        ["quantity"] = perUnit,
+                        ["have"] = have,
+                        ["affordable"] = have >= need
+                    });
+                    if (have < need)
+                        shortages.Add($"{iid} (need {need}, have {have})");
+                }
+            }
+        }
+
         public static string BuildShop(string categoryFilter, bool availableOnly)
         {
             var game = Bridge.GetGame();
@@ -453,18 +554,21 @@ namespace Melvor2Bridge
                     int limit = Convert.ToInt32(Bridge.Prop(sp, "DefaultBuyLimit") ?? 0);
                     var reqs = Bridge.Prop(sp, "Requirements");
                     bool reqsMet = reqs == null || (Bridge.Prop(reqs, "AreMet") is bool rm && rm);
-                    bool canAfford = false;
+
+                    int maxAffordable = 0;
+                    object tracker = null;
                     try
                     {
-                        var tracker = getCostTracker?.Invoke(shop, new[] { sp });
-                        if (tracker != null && Bridge.Prop(tracker, "CanAfford") is bool ca) canAfford = ca;
+                        tracker = getCostTracker?.Invoke(shop, new[] { sp });
+                        maxAffordable = GetTrackerMaxAffordable(tracker);
                     }
                     catch { }
+                    bool canAfford = maxAffordable >= 1;
 
                     bool maxed = limit > 0 && bought >= limit;
                     if (availableOnly && (!reqsMet || maxed || !canAfford)) continue;
 
-                    list.Add(new Dictionary<string, object>
+                    var entry = new Dictionary<string, object>
                     {
                         ["id"] = id,
                         ["name"] = Bridge.NameOf(sp),
@@ -472,8 +576,21 @@ namespace Melvor2Bridge
                         ["purchased"] = bought,
                         ["buy_limit"] = limit,
                         ["requirements_met"] = reqsMet,
-                        ["can_afford"] = canAfford
-                    });
+                        ["can_afford"] = canAfford,
+                        ["max_affordable"] = maxAffordable
+                    };
+                    if (!reqsMet)
+                        entry["unmet_requirements"] = DescribeUnmetConditions(reqs);
+                    if (!maxed && tracker != null && (!canAfford || availableOnly || !string.IsNullOrWhiteSpace(categoryFilter)))
+                    {
+                        ReadCostTrackerDetails(tracker, 1, out var curCosts, out var itemCosts, out _);
+                        entry["costs"] = new Dictionary<string, object>
+                        {
+                            ["currencies"] = curCosts,
+                            ["items"] = itemCosts
+                        };
+                    }
+                    list.Add(entry);
                 }
             }
             return Bridge.Serialize(new Dictionary<string, object>
@@ -678,7 +795,7 @@ namespace Melvor2Bridge
                     try
                     {
                         var tracker = al.GetType().GetMethod("GetPurchaseCostTracker")?.Invoke(al, null);
-                        if (tracker != null && Bridge.Prop(tracker, "CanAfford") is bool ca) lAfford = ca;
+                        lAfford = IsTrackerAffordable(tracker, 1);
                     }
                     catch { }
                     canPurchase = lreqsMet && lAfford;
@@ -882,6 +999,7 @@ namespace Melvor2Bridge
 
                 var unlockedMinors = new List<string>();
                 var unlockableMinors = new List<string>();
+                var blockedMinors = new List<Dictionary<string, object>>();
                 if (Bridge.Prop(cData, "MinorNodes") is IEnumerable minNodes)
                 {
                     foreach (var n in minNodes)
@@ -895,12 +1013,21 @@ namespace Melvor2Bridge
                             var reqs = Bridge.Prop(n, "UnlockRequirements");
                             bool met = reqs == null || (Bridge.Prop(reqs, "AreMet") is bool rm && rm);
                             if (met && freeMinor > 0) unlockableMinors.Add(nid);
+                            else if (!met && freeMinor > 0)
+                            {
+                                blockedMinors.Add(new Dictionary<string, object>
+                                {
+                                    ["id"] = nid,
+                                    ["unmet_requirements"] = DescribeUnmetConditions(reqs)
+                                });
+                            }
                         }
                     }
                 }
 
                 var unlockedMajors = new List<string>();
                 var unlockableMajors = new List<string>();
+                var blockedMajors = new List<Dictionary<string, object>>();
                 if (Bridge.Prop(cData, "MajorNodes") is IEnumerable majNodes)
                 {
                     foreach (var n in majNodes)
@@ -914,11 +1041,19 @@ namespace Melvor2Bridge
                             var reqs = Bridge.Prop(n, "UnlockRequirements");
                             bool met = reqs == null || (Bridge.Prop(reqs, "AreMet") is bool rm && rm);
                             if (met && freeMajor > 0) unlockableMajors.Add(nid);
+                            else if (!met && freeMajor > 0)
+                            {
+                                blockedMajors.Add(new Dictionary<string, object>
+                                {
+                                    ["id"] = nid,
+                                    ["unmet_requirements"] = DescribeUnmetConditions(reqs)
+                                });
+                            }
                         }
                     }
                 }
 
-                list.Add(new Dictionary<string, object>
+                var cEntry = new Dictionary<string, object>
                 {
                     ["id"] = cid,
                     ["name"] = cname,
@@ -935,7 +1070,10 @@ namespace Melvor2Bridge
                     ["unlocked_major_nodes"] = unlockedMajors,
                     ["unlockable_minor_nodes"] = unlockableMinors,
                     ["unlockable_major_nodes"] = unlockableMajors
-                });
+                };
+                if (blockedMinors.Count > 0) cEntry["blocked_minor_nodes"] = blockedMinors;
+                if (blockedMajors.Count > 0) cEntry["blocked_major_nodes"] = blockedMajors;
+                list.Add(cEntry);
             }
 
             return Bridge.Serialize(new Dictionary<string, object>

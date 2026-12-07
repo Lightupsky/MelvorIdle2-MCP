@@ -52,6 +52,21 @@ namespace Melvor2Bridge
             if (game == null)
                 return Err("game not found yet (main menu or still loading?)");
 
+            try
+            {
+                return ExecuteOpInner(game, op, p);
+            }
+            catch (Exception ex)
+            {
+                var inner = ex is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : ex;
+                var d = Err($"{op} threw {inner.GetType().Name}: {inner.Message}");
+                d["error_code"] = inner.GetType().Name;
+                return d;
+            }
+        }
+
+        private static Dictionary<string, object> ExecuteOpInner(object game, string op, JsonElement p)
+        {
             switch (op.ToLowerInvariant())
             {
                 // --- Active Skill Actions ---
@@ -191,6 +206,12 @@ namespace Melvor2Bridge
                         var tryStop = action.GetType().GetMethod("TryStop", new[] { typeof(bool) });
                         if (tryStop != null) tryStop.Invoke(action, new object[] { true });
                         else action.GetType().GetMethod("TryStop", Type.EmptyTypes)?.Invoke(action, null);
+
+                        if (Bridge.Prop(action, "IsStarted") is bool stillRunning && stillRunning)
+                        {
+                            var am = Bridge.Prop(game, "ActionManager");
+                            am?.GetType().GetMethod("TryStopActive", Type.EmptyTypes)?.Invoke(am, null);
+                        }
                     }
 
                     // Special case: Hunting -> apply optional trap/bait/trapless, then SelectAnimal + StartTracking
@@ -253,15 +274,42 @@ namespace Melvor2Bridge
                     }
                 }
 
-                // If still not started (e.g. Artisan / Fishing / Cooking / Smithing), call TryStart or StartCreating
+                // If still not started (e.g. Artisan / Fishing / Cooking / Smithing), call StartCreating(recipe) / StartCreating() / TryStart()
                 bool started = Bridge.Prop(action, "IsStarted") is bool b1 && b1;
+                string curActiveId = Bridge.Prop(Bridge.Prop(action, "CurrentDescription"), "Id")?.ToString();
+
+                // Guard: if a previous recipe stayed running because Select* couldn't replace it yet,
+                // stop it so we actually attempt to start the requested recipe cleanly.
+                if (started && normRecipe != null && !string.Equals(curActiveId, normRecipe, StringComparison.OrdinalIgnoreCase))
+                {
+                    var am = Bridge.Prop(game, "ActionManager");
+                    am?.GetType().GetMethod("TryStopActive", Type.EmptyTypes)?.Invoke(am, null);
+                    started = Bridge.Prop(action, "IsStarted") is bool bStop && bStop;
+                }
+
                 if (!started)
                 {
-                    var startCreating = action.GetType().GetMethod("StartCreating", Type.EmptyTypes);
-                    if (startCreating != null)
+                    if (normRecipe != null)
                     {
-                        startCreating.Invoke(action, null);
-                        started = Bridge.Prop(action, "IsStarted") is bool b3 && b3;
+                        var optObj = FindOption(action, normRecipe);
+                        if (optObj != null)
+                        {
+                            var startWithArg = action.GetType().GetMethod("StartCreating", new[] { optObj.GetType() });
+                            if (startWithArg != null)
+                            {
+                                startWithArg.Invoke(action, new[] { optObj });
+                                started = Bridge.Prop(action, "IsStarted") is bool bArg && bArg;
+                            }
+                        }
+                    }
+                    if (!started)
+                    {
+                        var startCreating = action.GetType().GetMethod("StartCreating", Type.EmptyTypes);
+                        if (startCreating != null)
+                        {
+                            startCreating.Invoke(action, null);
+                            started = Bridge.Prop(action, "IsStarted") is bool b3 && b3;
+                        }
                     }
                     if (!started)
                     {
@@ -274,10 +322,52 @@ namespace Melvor2Bridge
                     }
                 }
 
+                curActiveId = Bridge.Prop(Bridge.Prop(action, "CurrentDescription"), "Id")?.ToString();
+                if (started && normRecipe != null && !string.IsNullOrWhiteSpace(curActiveId)
+                    && !string.Equals(curActiveId, normRecipe, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Never return ok=true when a DIFFERENT recipe remained running!
+                    var am = Bridge.Prop(game, "ActionManager");
+                    am?.GetType().GetMethod("TryStopActive", Type.EmptyTypes)?.Invoke(am, null);
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["started"] = false,
+                        ["entity"] = entityId,
+                        ["recipe"] = normRecipe,
+                        ["previous_action"] = curActiveId,
+                        ["error_code"] = "RecipeSwitchFailed",
+                        ["error"] = $"Failed to switch {entityId} from {curActiveId} to {normRecipe} (requirements or ingredients unmet)"
+                    };
+                }
+
+                if (!started)
+                {
+                    var optObj = normRecipe != null ? FindOption(action, normRecipe) : null;
+                    var rawOpt = StateQueries.UnwrapEntry(optObj);
+                    var unmetReqs = StateQueries.DescribeUnmetConditions(Bridge.Prop(rawOpt, "Requirements"));
+                    var unmetDisp = StateQueries.DescribeUnmetConditions(Bridge.Prop(rawOpt, "DisplayRequirements"));
+                    var allUnmet = unmetReqs.Concat(unmetDisp).Distinct().ToList();
+                    string reason = allUnmet.Count > 0
+                        ? $"Cannot start {entityId}/{normRecipe ?? "(current)"}: unmet requirements ({string.Join("; ", allUnmet)})"
+                        : $"Cannot start {entityId}/{normRecipe ?? "(current)"}: requirements, tool/display condition, or ingredients unmet";
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["started"] = false,
+                        ["entity"] = entityId,
+                        ["component"] = Bridge.Prop(action, "Id")?.ToString(),
+                        ["recipe"] = normRecipe,
+                        ["error_code"] = allUnmet.Count > 0 ? "RequirementsNotMet" : "ActionStartFailed",
+                        ["missing_requirements"] = allUnmet,
+                        ["error"] = reason
+                    };
+                }
+
                 return new Dictionary<string, object>
                 {
-                    ["ok"] = started,
-                    ["started"] = started,
+                    ["ok"] = true,
+                    ["started"] = true,
                     ["entity"] = entityId,
                     ["component"] = Bridge.Prop(action, "Id")?.ToString(),
                     ["recipe"] = normRecipe,
@@ -363,19 +453,108 @@ namespace Melvor2Bridge
         {
             string conId = GetStr(p, "constellation");
             string nodeId = GetStr(p, "node");
-            bool major = GetBool(p, "major", false);
+            bool? majorParam = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("major", out var pm)
+                && (pm.ValueKind == JsonValueKind.True || pm.ValueKind == JsonValueKind.False)
+                ? pm.GetBoolean()
+                : (bool?)null;
+            bool skipIfUnlocked = GetBool(p, "skip_if_unlocked", true);
+
             var action = Bridge.FindComponent(game, "MelvorBase:Astrology", "Action");
             if (action == null) return Err("AstrologyActionComponent not found");
-            var con = FindOption(action, Bridge.NormalizeId(conId));
-            var node = Bridge.LookupDataObject(game, "AstrologyNode", nodeId);
+            var normCon = Bridge.NormalizeId(conId);
+            var normNode = Bridge.NormalizeId(nodeId);
+            var con = FindOption(action, normCon);
+            var node = Bridge.LookupDataObject(game, "AstrologyNode", normNode);
             if (con == null) return Err($"constellation not found: {conId}");
             if (node == null) return Err($"node not found: {nodeId}");
-            bool unlocked = (bool)Bridge.RunOnMain(() =>
+
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
             {
-                var m = con.GetType().GetMethod(major ? "UnlockMajorNode" : "UnlockMinorNode");
-                return m != null && m.Invoke(con, new[] { node }) is bool b && b;
+                string nodeType = Bridge.Prop(node, "NodeType")?.ToString();
+                bool isMajor = majorParam ?? string.Equals(nodeType, "Major", StringComparison.OrdinalIgnoreCase);
+
+                var checkM = con.GetType().GetMethod(isMajor ? "IsMajorNodeUnlocked" : "IsMinorNodeUnlocked");
+                bool alreadyUnlocked = checkM != null && checkM.Invoke(con, new[] { node }) is bool au && au;
+                if (alreadyUnlocked)
+                {
+                    if (skipIfUnlocked)
+                    {
+                        return new Dictionary<string, object>
+                        {
+                            ["ok"] = true,
+                            ["unlocked"] = true,
+                            ["already_unlocked"] = true,
+                            ["skipped"] = true,
+                            ["constellation"] = normCon,
+                            ["node"] = normNode
+                        };
+                    }
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["constellation"] = normCon,
+                        ["node"] = normNode,
+                        ["error_code"] = "AlreadyUnlocked",
+                        ["error"] = $"Astrology node already unlocked: {normNode}"
+                    };
+                }
+
+                int avail = Convert.ToInt32(Bridge.Prop(con, isMajor ? "AvailableMajorNodeCount" : "AvailableMinorNodeCount") ?? 0);
+                int used = Convert.ToInt32(Bridge.Prop(con, isMajor ? "MajorNodeUnlockCount" : "MinorNodeUnlockCount") ?? 0);
+                int free = Math.Max(0, avail - used);
+                if (free <= 0)
+                {
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["constellation"] = normCon,
+                        ["node"] = normNode,
+                        ["error_code"] = "NoFreeAstrologySlots",
+                        ["error"] = $"NoFreeAstrologySlots on {normCon}: {(isMajor ? "major" : "minor")} slots {used}/{avail} used"
+                    };
+                }
+
+                var reqs = Bridge.Prop(node, "UnlockRequirements");
+                bool reqsMet = reqs == null || (Bridge.Prop(reqs, "AreMet") is bool rm && rm);
+                if (!reqsMet)
+                {
+                    var unmet = StateQueries.DescribeUnmetConditions(reqs);
+                    string detail = unmet.Count > 0 ? string.Join("; ", unmet) : "unlock requirements not met";
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["constellation"] = normCon,
+                        ["node"] = normNode,
+                        ["error_code"] = "RequirementsNotMet",
+                        ["missing_requirements"] = unmet,
+                        ["error"] = $"RequirementsNotMet for {normNode}: {detail}"
+                    };
+                }
+
+                var m = con.GetType().GetMethod(isMajor ? "UnlockMajorNode" : "UnlockMinorNode");
+                bool unlocked = m != null && m.Invoke(con, new[] { node }) is bool b && b;
+                if (!unlocked)
+                {
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["unlocked"] = false,
+                        ["constellation"] = normCon,
+                        ["node"] = normNode,
+                        ["error_code"] = "AstrologyUnlockFailed",
+                        ["error"] = $"Failed to unlock {(isMajor ? "major" : "minor")} node {normNode} on {normCon} (not part of constellation or requirements unmet)"
+                    };
+                }
+
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = true,
+                    ["unlocked"] = true,
+                    ["constellation"] = normCon,
+                    ["node"] = normNode,
+                    ["node_type"] = isMajor ? "Major" : "Minor"
+                };
             });
-            return new Dictionary<string, object> { ["ok"] = unlocked, ["unlocked"] = unlocked, ["constellation"] = conId, ["node"] = nodeId };
         }
 
         private static Dictionary<string, object> OpAgilityShortcut(object game, JsonElement p)
@@ -935,10 +1114,225 @@ namespace Melvor2Bridge
         // Bank & Shop
         // ------------------------------------------------------------------
 
+        private static bool IsInActiveShopCatalog(object shop, string normId)
+        {
+            if (shop == null || string.IsNullOrWhiteSpace(normId)) return false;
+            var purchases = Bridge.Prop(shop, "Purchases") as IEnumerable;
+            if (purchases == null) return true;
+            foreach (var sp in purchases)
+            {
+                var id = Bridge.Prop(sp, "Id")?.ToString();
+                if (string.Equals(id, normId, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private static void CollectShopPrereqs(
+            object sp,
+            HashSet<string> visited,
+            List<(object Sp, int MinAmount)> ordered,
+            int depth = 0)
+        {
+            if (sp == null || depth > 12) return;
+            string sid = Bridge.Prop(sp, "Id")?.ToString() ?? "";
+            if (string.IsNullOrWhiteSpace(sid) || !visited.Add(sid)) return;
+
+            var reqs = Bridge.Prop(sp, "Requirements");
+            var conds = Bridge.Prop(reqs, "Conditions") as IEnumerable;
+            if (conds != null)
+            {
+                foreach (var c in conds)
+                {
+                    var reqSp = Bridge.Prop(c, "ShopPurchase");
+                    if (reqSp == null) continue;
+                    int needAmt = 1;
+                    var amtObj = Bridge.Prop(c, "Amount");
+                    if (amtObj != null)
+                    {
+                        try { needAmt = Math.Max(1, Convert.ToInt32(amtObj)); }
+                        catch { }
+                    }
+                    CollectShopPrereqs(reqSp, visited, ordered, depth + 1);
+                    ordered.Add((reqSp, needAmt));
+                }
+            }
+        }
+
+        private static Dictionary<string, object> ExecuteSingleShopPurchase(
+            object shop,
+            object sp,
+            int qty,
+            bool buyMax,
+            bool skipIfPurchased,
+            bool allowUnlisted)
+        {
+            string normId = Bridge.Prop(sp, "Id")?.ToString() ?? "";
+            var getPurchased = shop.GetType().GetMethod("GetUpgradesPurchased");
+            var getCostTracker = shop.GetType().GetMethod("GetPurchaseCostTracker");
+            var getCosts = shop.GetType().GetMethod("GetPurchaseCosts");
+            var capQtyMethod = shop.GetType().GetMethod("CapPurchaseQuantity");
+            var processMethod = shop.GetType().GetMethod("ProcessPurchase");
+
+            if (!allowUnlisted && !IsInActiveShopCatalog(shop, normId))
+            {
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["purchase"] = normId,
+                    ["error_code"] = "UnlistedShopPurchase",
+                    ["error"] = $"ShopPurchase '{normId}' is unlisted/deprecated (not in active Shop.Purchases). Tool upgrades now use separate Head/Handle/Binding/Pole/Line/Hook purchases (e.g. MithrilPickaxeHead, YewFishingPole). Pass allow_unlisted=true only if intentional."
+                };
+            }
+
+            int bought = getPurchased != null && getPurchased.Invoke(shop, new[] { sp }) is int bp ? bp : 0;
+            int limit = Convert.ToInt32(Bridge.Prop(sp, "DefaultBuyLimit") ?? 0);
+            if (limit > 0 && bought >= limit)
+            {
+                if (skipIfPurchased)
+                {
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = true,
+                        ["already_purchased"] = true,
+                        ["skipped"] = true,
+                        ["result"] = "AlreadyPurchased",
+                        ["purchase"] = normId,
+                        ["purchased"] = bought,
+                        ["buy_limit"] = limit,
+                        ["quantity"] = 0
+                    };
+                }
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["purchase"] = normId,
+                    ["purchased"] = bought,
+                    ["buy_limit"] = limit,
+                    ["error_code"] = "PurchaseLimitReached",
+                    ["error"] = $"PurchaseLimitReached for {normId}: already purchased {bought}/{limit}"
+                };
+            }
+
+            var reqs = Bridge.Prop(sp, "Requirements");
+            bool reqsMet = reqs == null || (Bridge.Prop(reqs, "AreMet") is bool rm && rm);
+            if (!reqsMet)
+            {
+                var unmet = StateQueries.DescribeUnmetConditions(reqs);
+                string detail = unmet.Count > 0 ? string.Join("; ", unmet) : "requirements not met";
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["purchase"] = normId,
+                    ["result"] = "RequirementsNotMet",
+                    ["error_code"] = "RequirementsNotMet",
+                    ["missing_requirements"] = unmet,
+                    ["error"] = $"RequirementsNotMet for {normId}: {detail}"
+                };
+            }
+
+            object tracker = null;
+            int maxAff = 0;
+            try
+            {
+                tracker = getCostTracker?.Invoke(shop, new[] { sp });
+                maxAff = StateQueries.GetTrackerMaxAffordable(tracker);
+            }
+            catch { }
+
+            int effQty = buyMax ? maxAff : Math.Max(1, qty);
+            if (capQtyMethod != null && effQty > 0)
+            {
+                try
+                {
+                    if (capQtyMethod.Invoke(shop, new[] { sp, (object)effQty }) is int capped)
+                        effQty = capped;
+                }
+                catch { }
+            }
+            else if (limit > 0)
+            {
+                effQty = Math.Min(effQty, Math.Max(0, limit - bought));
+            }
+
+            if (effQty <= 0)
+            {
+                StateQueries.ReadCostTrackerDetails(tracker, 1, out _, out _, out var shortages0);
+                string errCode0 = maxAff <= 0 ? "CantAfford" : "PurchaseLimitReached";
+                string errMsg0 = shortages0.Count > 0
+                    ? $"{errCode0} for {normId}: {string.Join(", ", shortages0)}"
+                    : $"{errCode0} for {normId} (bought {bought}/{limit}, max_affordable={maxAff})";
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["purchase"] = normId,
+                    ["purchased"] = bought,
+                    ["buy_limit"] = limit,
+                    ["max_affordable"] = maxAff,
+                    ["missing_costs"] = shortages0,
+                    ["error_code"] = errCode0,
+                    ["error"] = errMsg0
+                };
+            }
+
+            string preVal = null;
+            try
+            {
+                var tx = getCosts?.Invoke(shop, new[] { sp, (object)effQty });
+                preVal = tx?.GetType().GetMethod("Validate")?.Invoke(tx, null)?.ToString();
+            }
+            catch { }
+
+            if (!string.IsNullOrEmpty(preVal) && preVal != "Success")
+            {
+                StateQueries.ReadCostTrackerDetails(tracker, effQty, out _, out _, out var shortages);
+                string shortText = shortages.Count > 0 ? string.Join(", ", shortages) : $"max_affordable={maxAff}";
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["purchase"] = normId,
+                    ["quantity"] = effQty,
+                    ["max_affordable"] = maxAff,
+                    ["result"] = preVal,
+                    ["error_code"] = preVal,
+                    ["missing_costs"] = shortages,
+                    ["error"] = $"{preVal} for {normId} x{effQty}: {shortText}"
+                };
+            }
+
+            var res = processMethod?.Invoke(shop, new[] { sp, (object)effQty });
+            string resStr = res?.ToString() ?? "Unknown";
+            bool ok = resStr == "Success";
+            int newBought = getPurchased != null && getPurchased.Invoke(shop, new[] { sp }) is int nbp ? nbp : bought;
+            var outDict = new Dictionary<string, object>
+            {
+                ["ok"] = ok,
+                ["result"] = resStr,
+                ["purchase"] = normId,
+                ["quantity"] = effQty,
+                ["purchased"] = newBought,
+                ["buy_limit"] = limit
+            };
+            if (!ok)
+            {
+                StateQueries.ReadCostTrackerDetails(tracker, effQty, out _, out _, out var postShortages);
+                outDict["error_code"] = resStr;
+                outDict["missing_costs"] = postShortages;
+                outDict["error"] = postShortages.Count > 0
+                    ? $"{resStr} for {normId} x{effQty}: {string.Join(", ", postShortages)}"
+                    : $"ProcessPurchase returned {resStr} for {normId} x{effQty}";
+            }
+            return outDict;
+        }
+
         private static Dictionary<string, object> OpShopBuy(object game, JsonElement p)
         {
             string purchaseId = GetStr(p, "purchase") ?? GetStr(p, "id");
             int qty = GetInt(p, "quantity", 1);
+            bool buyMax = GetBool(p, "max", false);
+            bool skipIfPurchased = GetBool(p, "skip_if_purchased", true);
+            bool buyPrereqs = GetBool(p, "buy_prereqs", false) || GetBool(p, "auto_prereqs", false);
+            bool allowUnlisted = GetBool(p, "allow_unlisted", false);
             if (string.IsNullOrWhiteSpace(purchaseId)) return Err("missing 'purchase'");
 
             var shop = Bridge.FindComponent(game, "MelvorBase:Shop", "Shop");
@@ -947,15 +1341,33 @@ namespace Melvor2Bridge
 
             return (Dictionary<string, object>)Bridge.RunOnMain(() =>
             {
-                var res = shop.GetType().GetMethod("ProcessPurchase")?.Invoke(shop, new[] { sp, (object)qty });
-                string resStr = res?.ToString() ?? "Unknown";
-                return new Dictionary<string, object>
+                var prereqsBought = new List<string>();
+                if (buyPrereqs)
                 {
-                    ["ok"] = resStr == "Success",
-                    ["result"] = resStr,
-                    ["purchase"] = Bridge.NormalizeId(purchaseId),
-                    ["quantity"] = qty
-                };
+                    var getPurchased = shop.GetType().GetMethod("GetUpgradesPurchased");
+                    var ordered = new List<(object Sp, int MinAmount)>();
+                    CollectShopPrereqs(sp, new HashSet<string>(StringComparer.OrdinalIgnoreCase), ordered);
+                    foreach (var (preSp, minAmt) in ordered)
+                    {
+                        int haveBought = getPurchased != null && getPurchased.Invoke(shop, new[] { preSp }) is int pbp ? pbp : 0;
+                        if (haveBought >= minAmt) continue;
+                        var preRes = ExecuteSingleShopPurchase(shop, preSp, minAmt - haveBought, false, true, allowUnlisted);
+                        bool preOk = preRes.TryGetValue("ok", out var po) && po is bool pb && pb;
+                        if (!preOk)
+                        {
+                            preRes["failed_prereq_for"] = Bridge.NormalizeId(purchaseId);
+                            if (prereqsBought.Count > 0) preRes["prereqs_bought"] = prereqsBought;
+                            return preRes;
+                        }
+                        if (!(preRes.TryGetValue("already_purchased", out var ap) && ap is bool ab && ab))
+                            prereqsBought.Add(Bridge.Prop(preSp, "Id")?.ToString() ?? "");
+                    }
+                }
+
+                var finalRes = ExecuteSingleShopPurchase(shop, sp, qty, buyMax, skipIfPurchased, allowUnlisted);
+                if (prereqsBought.Count > 0)
+                    finalRes["prereqs_bought"] = prereqsBought;
+                return finalRes;
             });
         }
 
@@ -1052,10 +1464,80 @@ namespace Melvor2Bridge
         private static Dictionary<string, object> OpQuestStart(object game, JsonElement p)
         {
             string qid = GetStr(p, "quest");
+            bool skipIfStarted = GetBool(p, "skip_if_started", true);
             var aq = FindActiveQuest(game, qid, out _);
             if (aq == null) return Err($"quest not found: {qid}");
-            Bridge.RunOnMain(() => { aq.GetType().GetMethod("Start", Type.EmptyTypes)?.Invoke(aq, null); return null; });
-            return new Dictionary<string, object> { ["ok"] = true, ["quest"] = Bridge.NormalizeId(qid), ["state"] = Bridge.Prop(aq, "State")?.ToString() };
+
+            var normQ = Bridge.NormalizeId(qid);
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
+            {
+                string curState = Bridge.Prop(aq, "State")?.ToString() ?? "";
+                if (string.Equals(curState, "InProgress", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(curState, "Completed", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(curState, "Claimed", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (skipIfStarted)
+                    {
+                        return new Dictionary<string, object>
+                        {
+                            ["ok"] = true,
+                            ["already_started"] = true,
+                            ["skipped"] = true,
+                            ["quest"] = normQ,
+                            ["state"] = curState
+                        };
+                    }
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["quest"] = normQ,
+                        ["state"] = curState,
+                        ["error_code"] = "QuestAlreadyStarted",
+                        ["error"] = $"Quest {normQ} has already been started (state={curState})"
+                    };
+                }
+
+                var data = Bridge.Prop(aq, "Data");
+                var reqs = Bridge.Prop(data, "Requirements");
+                bool reqsMet = reqs == null || (Bridge.Prop(reqs, "AreMet") is bool rm && rm);
+                if (!reqsMet)
+                {
+                    var unmet = StateQueries.DescribeUnmetConditions(reqs);
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["quest"] = normQ,
+                        ["state"] = curState,
+                        ["error_code"] = "RequirementsNotMet",
+                        ["missing_requirements"] = unmet,
+                        ["error"] = $"RequirementsNotMet for {normQ}: {(unmet.Count > 0 ? string.Join("; ", unmet) : "prerequisites not met")}"
+                    };
+                }
+
+                try
+                {
+                    aq.GetType().GetMethod("Start", Type.EmptyTypes)?.Invoke(aq, null);
+                }
+                catch (Exception ex)
+                {
+                    var inner = ex is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : ex;
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["quest"] = normQ,
+                        ["state"] = Bridge.Prop(aq, "State")?.ToString(),
+                        ["error_code"] = inner.GetType().Name,
+                        ["error"] = $"quest_start {normQ} failed: {inner.Message}"
+                    };
+                }
+
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = true,
+                    ["quest"] = normQ,
+                    ["state"] = Bridge.Prop(aq, "State")?.ToString()
+                };
+            });
         }
 
         private static Dictionary<string, object> OpQuestSubmit(object game, JsonElement p)
@@ -1133,18 +1615,39 @@ namespace Melvor2Bridge
             string qid = GetStr(p, "quest");
             var aq = FindActiveQuest(game, qid, out var qComp);
             if (aq == null) return Err($"quest not found: {qid}");
-            bool claimed = (bool)Bridge.RunOnMain(() =>
+            var normQ = Bridge.NormalizeId(qid);
+            return (Dictionary<string, object>)Bridge.RunOnMain(() =>
             {
+                string curState = Bridge.Prop(aq, "State")?.ToString() ?? "";
+                if (string.Equals(curState, "Claimed", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new Dictionary<string, object>
+                    {
+                        ["ok"] = true,
+                        ["claimed"] = true,
+                        ["already_claimed"] = true,
+                        ["skipped"] = true,
+                        ["quest"] = normQ,
+                        ["state"] = curState
+                    };
+                }
                 var res = qComp.GetType().GetMethod("ClaimRewards")?.Invoke(qComp, new[] { aq });
-                return res is bool b && b;
+                bool claimed = res is bool b && b;
+                string afterState = Bridge.Prop(aq, "State")?.ToString() ?? curState;
+                var d = new Dictionary<string, object>
+                {
+                    ["ok"] = claimed,
+                    ["claimed"] = claimed,
+                    ["quest"] = normQ,
+                    ["state"] = afterState
+                };
+                if (!claimed)
+                {
+                    d["error_code"] = "QuestNotCompleted";
+                    d["error"] = $"Quest {normQ} rewards not claimable yet (state={afterState})";
+                }
+                return d;
             });
-            return new Dictionary<string, object>
-            {
-                ["ok"] = claimed,
-                ["claimed"] = claimed,
-                ["quest"] = Bridge.NormalizeId(qid),
-                ["state"] = Bridge.Prop(aq, "State")?.ToString()
-            };
         }
 
         // ------------------------------------------------------------------
@@ -1333,7 +1836,10 @@ namespace Melvor2Bridge
             if (costs == null) return true;
             var tx = ranch.GetType().GetMethod("GetBuildCostsTransaction")?.Invoke(ranch, new[] { costs });
             if (tx == null) return true;
-            return tx.GetType().GetMethod("Validate")?.Invoke(tx, null) is bool b && b;
+            var res = tx.GetType().GetMethod("Validate")?.Invoke(tx, null);
+            if (res == null) return false;
+            // InventoryWalletTransaction.Validate() returns InventoryWalletTransactionResult enum (Success == 0), not bool.
+            return res is bool b ? b : string.Equals(res.ToString(), "Success", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool AreRequirementsMet(object dataObj, string reqPropName = "Requirements")

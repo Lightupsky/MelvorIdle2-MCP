@@ -144,6 +144,12 @@ class GameDB:
         self.enemies = self.by_type.get("Enemy", {})
         self.quests = self.by_type.get("Quest", {})
         self.shop_purchases = self.by_type.get("ShopPurchase", {})
+        shop_ec = self.ec.get("MelvorBase:Shop", {}) or self.ec.get("Shop", {})
+        self.active_shop_purchase_ids: set[str] = {
+            full_id(e["Id"], self.ns)
+            for e in (shop_ec.get("Purchases") or [])
+            if isinstance(e, dict) and e.get("Id")
+        }
 
     def zh_of(self, en: str) -> str:
         return self.zh.get(en, "")
@@ -698,6 +704,7 @@ def generate_quests(db: GameDB) -> tuple[str, list[dict]]:
         "",
         f"> 离线提取自 `MelvorBase.json`，共 **{len(db.objs.get('Quest', []))}** 个任务（含 Act 1 / Act 2 主线、后续主线占位、支线任务）。",
         "> 主线任务按 Act 1 (`MQ1`→`MQ8`) → Act 2 (`MQ9`→`MQ17`) 串行推进；支线任务 (`SideQuests`) 多无前置任务，可与技能练级并行推进。",
+        "> **计划调度避坑**：任务制作/破墙步（如 `CanyonSupport` 10 步、`FortressWall1/2` 50 HP、`ReinforcedWoodcuttersAxe` 25 步）**严禁用 `action_count` 判停**；请用 `{\"quest_step_done\": {\"quest\": \"MelvorBase:MQ5\", \"step\": \"2\"}}`（**`step` 必须为字符串**）、`item_gained` 或 `item_qty`（注意任务制造目标只计活跃期新增量）。",
         "",
     ]
 
@@ -1313,7 +1320,8 @@ def generate_astrology(db: GameDB) -> tuple[str, dict]:
         "> - 每个星座共有 **16 个次节点（Minor Nodes）** 与 **4 个主节点（Major Nodes）**。",
         "> - 次节点解锁**不消耗知识值**，而是按星座累计知识（`Knowledge`）达到 `MinorNodeUnlockKnowledge[k]` 阈值获得解锁槽位（每解 1 个次节点还额外叠加 `PerMinorNodeBonuses` 如 +2% 知识获取）。",
         "> - 每解锁 **`MinorNodesPerMajorNode`（默认 4）个次节点**，自动获得 **1 个主节点（Major Node）** 解锁名额（免费解锁任意满足等级要求的主节点）。",
-        "> - 调度器解锁操作：`op: \"astrology_unlock_node\"`, `params: { \"constellation\": \"MelvorBase:Deedree\", \"node\": \"MelvorBase:DeedreeA1\", \"major\": false }`。",
+        "> - 调度器解锁操作：`op: \"astrology_unlock_node\"`, `params: { \"constellation\": \"MelvorBase:Deedree\", \"node\": \"MelvorBase:DeedreeA1\", \"skip_if_unlocked\": true }`（自动识别主/次节点）。",
+        "> - **解锁避坑**：`free_minor_slots > 0` **不等于**可解锁——每个主/次节点均有独立技能等级 `UnlockRequirements`！编排计划前务必通过 `get_astrology()` 核实 `unlockable_minor_nodes` / `unlockable_major_nodes`。",
         "",
         "## 星座总览（Constellations）",
         "",
@@ -1557,19 +1565,93 @@ def generate_combat(db: GameDB) -> str:
     return "\n".join(lines)
 
 
-def generate_shop(db: GameDB) -> str:
+def _extract_shop_purchase_entry(db: GameDB, sp: dict) -> dict:
+    sid = full_id(sp["Id"], db.ns)
+    nm = display_name(sp)
+    costs_raw = sp.get("Costs") or {}
+    cost_items = [
+        {"item": full_id(it["Item"], db.ns), "quantity": int(it.get("Quantity") or 0)}
+        for it in (costs_raw.get("Items") or [])
+        if it.get("Item")
+    ]
+    cost_currencies = [
+        {"currency": full_id(c["Currency"], db.ns), "quantity": int(c.get("Quantity") or 0)}
+        for c in (costs_raw.get("Currencies") or [])
+        if c.get("Currency")
+    ]
+    req_levels: list[dict] = []
+    req_purchases: list[dict] = []
+    for r in (sp.get("Requirements") or []):
+        if not isinstance(r, dict):
+            continue
+        rt = short_id(r.get("Type"))
+        d = r.get("Data") or {}
+        if rt == "Level":
+            ent = ((d.get("Component") or {}).get("Entity")) or ""
+            if ent:
+                req_levels.append({"skill": full_id(ent, db.ns), "level": int(d.get("Level") or 1)})
+        elif rt == "ShopPurchase":
+            req_sp = d.get("ShopPurchase")
+            if req_sp:
+                req_purchases.append({"purchase": full_id(req_sp, db.ns), "amount": int(d.get("Amount") or 1)})
+
+    prov = sp.get("Provides") or {}
+    prov_parts = []
+    if prov.get("Items"):
+        prov_parts.append(db.fmt_item_list(prov["Items"]))
+    bonuses = prov.get("Bonuses") or {}
+    for b in (bonuses.get("Component") or [])[:3]:
+        st = (b.get("Stat") or {}).get("Name", "")
+        val = b.get("Value")
+        prov_parts.append(f"{st}:{val}")
+    for b in (bonuses.get("Global") or [])[:2]:
+        st = (b.get("Stat") or {}).get("Name", "")
+        val = b.get("Value")
+        prov_parts.append(f"Global.{st}:{val}")
+
+    lim = sp.get("DefaultBuyLimit")
+    active = (not db.active_shop_purchase_ids) or (sid in db.active_shop_purchase_ids)
+    return {
+        "id": sid,
+        "name": nm,
+        "name_zh": db.zh_of(nm),
+        "subcategory": full_id(sp.get("Subcategory"), db.ns) if sp.get("Subcategory") else "Other",
+        "active": active,
+        "buy_limit": int(lim) if lim is not None else 0,
+        "costs": {"items": cost_items, "currencies": cost_currencies},
+        "costs_summary": db.fmt_costs(costs_raw),
+        "req_levels": req_levels,
+        "req_purchases": req_purchases,
+        "req_summary": db.fmt_reqs(sp.get("Requirements")),
+        "provides_summary": "; ".join(filter(None, prov_parts)),
+    }
+
+
+def generate_shop(db: GameDB) -> tuple[str, dict]:
     subcats = {full_id(s["Id"]): s for s in db.objs.get("ShopSubcategory", [])}
-    purchases = db.objs.get("ShopPurchase", [])
+    all_purchases = db.objs.get("ShopPurchase", [])
+
+    purchases_idx: dict[str, dict] = {}
+    active_purchases: list[dict] = []
+    deprecated_ids: list[str] = []
+    for sp in all_purchases:
+        sid = full_id(sp["Id"], db.ns)
+        entry = _extract_shop_purchase_entry(db, sp)
+        purchases_idx[sid] = entry
+        if entry["active"]:
+            active_purchases.append(sp)
+        else:
+            deprecated_ids.append(sid)
 
     groups: dict[str, list[dict]] = defaultdict(list)
-    for sp in purchases:
+    for sp in active_purchases:
         sc = sp.get("Subcategory") or "Other"
         groups[sc].append(sp)
 
     lines = [
         "# Shop（商店，含完整价格与购买条件）",
         "",
-        f"> 实体 ID：`MelvorBase:Shop` | 组件：`Shop` | 共 **{len(purchases)}** 件商品（全部价格离线提取自 `MelvorBase.json`）。",
+        f"> 实体 ID：`MelvorBase:Shop` | 组件：`Shop` | 当前在售 **{len(active_purchases)}** 件商品（另已剔除 **{len(deprecated_ids)}** 件旧版已下架/隐藏 `ShopPurchase` 定义，如旧版一体式 `CopperPickaxe` 等，已被新工具配件 `*Head`/`*Handle`/`*Pole`/`*Binding` 替代）。",
         "",
     ]
 
@@ -1584,27 +1666,21 @@ def generate_shop(db: GameDB) -> str:
         lines.append("|---|---|---|---|---|---|")
         for sp in rows:
             sid = full_id(sp["Id"])
-            nm = display_name(sp)
-            price = db.fmt_costs(sp.get("Costs"))
-            lim = sp.get("DefaultBuyLimit")
-            lim_s = "∞" if (lim is None or lim <= 0) else str(lim)
-            prov = sp.get("Provides") or {}
-            prov_parts = []
-            if prov.get("Items"):
-                prov_parts.append(db.fmt_item_list(prov["Items"]))
-            bonuses = prov.get("Bonuses") or {}
-            for b in (bonuses.get("Component") or [])[:3]:
-                st = (b.get("Stat") or {}).get("Name", "")
-                val = b.get("Value")
-                prov_parts.append(f"{st}:{val}")
-            for b in (bonuses.get("Global") or [])[:2]:
-                st = (b.get("Stat") or {}).get("Name", "")
-                val = b.get("Value")
-                prov_parts.append(f"Global.{st}:{val}")
-            reqs = db.fmt_reqs(sp.get("Requirements"))
-            lines.append(f"| `{sid}` | {md_escape(nm)} | {md_escape(price)} | {lim_s} | {md_escape('; '.join(filter(None, prov_parts)))} | {md_escape(reqs)} |")
+            meta = purchases_idx[sid]
+            lim = meta["buy_limit"]
+            lim_s = "∞" if lim <= 0 else str(lim)
+            lines.append(
+                f"| `{sid}` | {md_escape(meta['name'])} | {md_escape(meta['costs_summary'])} | {lim_s} | {md_escape(meta['provides_summary'])} | {md_escape(meta['req_summary'])} |"
+            )
         lines.append("")
-    return "\n".join(lines)
+
+    shop_idx = {
+        "active_count": len(active_purchases),
+        "total_definitions": len(all_purchases),
+        "deprecated_ids": sorted(deprecated_ids),
+        "purchases": purchases_idx,
+    }
+    return "\n".join(lines), shop_idx
 
 
 def generate_upgrades_and_misc(db: GameDB) -> str:
@@ -2031,8 +2107,10 @@ def generate_interlinks(db: GameDB) -> tuple[str, int]:
                 if p.get("Item"):
                     producers[p["Item"]].add("Combat")
 
-    # Shop items & costs
+    # Shop items & costs (active store listings only)
     for sp in db.objs.get("ShopPurchase", []):
+        if db.active_shop_purchase_ids and full_id(sp["Id"], db.ns) not in db.active_shop_purchase_ids:
+            continue
         for p in (sp.get("Provides") or {}).get("Items") or []:
             if p.get("Item"):
                 producers[p["Item"]].add("Shop")
@@ -2126,7 +2204,7 @@ def write_readme(db: GameDB, skill_files: list[str], n_edges: int) -> str:
         f"- **物品**：{len(db.objs.get('Item', []))} 件（含售价、装备属性、食物回血、工具带、开箱/埋葬属性，索引见 `data/items_index.json`）",
         f"- **任务（Quests）**：{len(db.objs.get('Quest', []))} 个（Act 1/2 主线 + 支线 + 步骤/材料/奖励，见 `quests.md`）",
         f"- **技能专精公会（Mastery Guild）**：25 技能 / {len(db.objs.get('MasteryGuildTask', [])):,} 个专精任务 / {len(db.objs.get('MasteryGuildRank', []))} 段位 / {len(db.objs.get('MasteryGuildBonus', []))} 永久加成（见 `mastery.md` 与 `data/mastery_index.json`）",
-        f"- **商店（Shop）**：{len(db.objs.get('ShopPurchase', []))} 件（含**真实价格**、限购、解锁条件与加成，见 `skills/shop.md`）",
+        f"- **商店（Shop）**：{len(db.active_shop_purchase_ids) or len(db.objs.get('ShopPurchase', []))} 件在售商品（含**真实价格**、限购、解锁条件与加成，见 `skills/shop.md` 与 `data/shop_index.json`）",
         f"- **战斗（Combat）**：{len(db.objs.get('CombatArea', []))} 区域 / {len(db.objs.get('Dungeon', []))} 地下城 / {len(db.objs.get('Enemy', []))} 敌人与掉落表 / {len(db.objs.get('MagicSpell', []))} 法术 / {len(db.objs.get('Prayer', []))} 祷告 / {len(db.objs.get('SlayerMaster', []))} 屠魔大师（见 `skills/combat.md`）",
         f"- **装备套装 / 升级 / 宠物**：{len(db.objs.get('EquipmentSetBonus', []))} 套装 / {len(db.objs.get('ItemUpgrade', []))} 升级 / {len(db.objs.get('Pet', []))} 宠物（见 `skills/upgrades.md`）",
         f"- **跨系统物品联动**：{n_edges} 条（见 `interlinks.md`）",
@@ -2177,10 +2255,13 @@ def main() -> int:
     # 2. Skills (plus structured indices for Agility & Astrology)
     agility_md, agility_idx = generate_agility(db)
     astrology_md, astrology_idx = generate_astrology(db)
+    shop_md, shop_idx = generate_shop(db)
     (DATA_DIR / "agility_index.json").write_text(json.dumps(agility_idx, ensure_ascii=False), encoding="utf-8")
     (DATA_DIR / "astrology_index.json").write_text(json.dumps(astrology_idx, ensure_ascii=False), encoding="utf-8")
+    (DATA_DIR / "shop_index.json").write_text(json.dumps(shop_idx, ensure_ascii=False), encoding="utf-8")
     print(f"data/agility_index.json ({len(agility_idx['courses'])} courses)")
     print(f"data/astrology_index.json ({len(astrology_idx['constellations'])} constellations, {len(astrology_idx['nodes'])} nodes)")
+    print(f"data/shop_index.json ({shop_idx['active_count']} active, {len(shop_idx['deprecated_ids'])} deprecated)")
 
     generated_skills: dict[str, str] = {
         "mining": generate_mining(db),
@@ -2201,7 +2282,7 @@ def main() -> int:
         "agility": agility_md,
         "astrology": astrology_md,
         "combat": generate_combat(db),
-        "shop": generate_shop(db),
+        "shop": shop_md,
         "upgrades": generate_upgrades_and_misc(db),
     }
 

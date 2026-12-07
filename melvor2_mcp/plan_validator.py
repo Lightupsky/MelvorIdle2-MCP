@@ -8,6 +8,7 @@ missing parameters, unknown IDs, or unsafe combat/thieving steps.
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -88,6 +89,14 @@ def load_agility_index() -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+@lru_cache(maxsize=1)
+def load_shop_index() -> dict:
+    p = DATA_DIR / "shop_index.json"
+    if not p.is_file():
+        return {"active_count": 0, "total_definitions": 0, "deprecated_ids": [], "purchases": {}}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
 def compute_auto_eat_info(save_obj: Any) -> dict:
     """Estimate player Max HP and built-in Auto-Eat threshold from save data."""
     hp_lvl = 10
@@ -116,10 +125,46 @@ def compute_auto_eat_info(save_obj: Any) -> dict:
     }
 
 
+def _parse_req_levels(req_str: str | None) -> list[tuple[str, int]]:
+    if not req_str:
+        return []
+    return [(_norm_id(sk), int(lv)) for sk, lv in re.findall(r"([A-Za-z]+)\s*Lv\.(\d+)", str(req_str))]
+
+
+@lru_cache(maxsize=1)
+def load_recipe_display_reqs() -> dict[str, list[str]]:
+    """Map recipe ID -> human-readable DisplayRequirements (e.g. QuestStepActive)."""
+    p = DATA_DIR / "MelvorBase.json"
+    if not p.is_file():
+        return {}
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    objs = raw.get("Objects", {})
+    out: dict[str, list[str]] = {}
+    for rk in ("ArtisanRecipe", "WoodcuttingRecipe", "MiningRecipe", "CookingRecipe", "HerbloreRecipe"):
+        for r in objs.get(rk, []):
+            dreqs = r.get("DisplayRequirements") or []
+            if not dreqs:
+                continue
+            tags: list[str] = []
+            for dr in dreqs:
+                rt = str(dr.get("Type") or "").split(":")[-1]
+                d = dr.get("Data") or {}
+                if rt == "QuestStepActive":
+                    q = d.get("Quest") or ""
+                    st = d.get("Step")
+                    tags.append(f"QuestStepActive:{q}#step{st}")
+                elif rt:
+                    tags.append(rt)
+            if tags:
+                out[_norm_id(r["Id"])] = tags
+    return out
+
+
 def compute_offline_astrology(save_obj: Any, constellation_filter: str | None = None) -> dict:
     """Combine decoded save Astrology progress with astrology_index.json."""
     idx = load_astrology_index()
     saved_astro = save_obj.astrology() if hasattr(save_obj, "astrology") else {}
+    skill_levels = {s["id"]: int(s.get("level") or 1) for s in (save_obj.skills() if hasattr(save_obj, "skills") else [])}
     needle = constellation_filter.strip().lower().split(":")[-1] if constellation_filter else None
 
     out_cons: list[dict] = []
@@ -153,6 +198,38 @@ def compute_offline_astrology(save_obj: Any, constellation_filter: str | None = 
         total_free_minor += free_minor
         total_free_major += free_major
 
+        unlockable_minors: list[str] = []
+        blocked_minors: list[dict] = []
+        for n in meta.get("minor_nodes") or []:
+            if n["id"] in unlocked_minor_set:
+                continue
+            unmet = [
+                f"{sk.split(':')[-1]} Lv.{lv} (have {skill_levels.get(sk, 1)})"
+                for sk, lv in _parse_req_levels(n.get("unlock_requirements"))
+                if skill_levels.get(sk, 1) < lv
+            ]
+            if free_minor > 0:
+                if not unmet:
+                    unlockable_minors.append(n["id"])
+                else:
+                    blocked_minors.append({"id": n["id"], "unmet_requirements": unmet})
+
+        unlockable_majors: list[str] = []
+        blocked_majors: list[dict] = []
+        for n in meta.get("major_nodes") or []:
+            if n["id"] in unlocked_major_set:
+                continue
+            unmet = [
+                f"{sk.split(':')[-1]} Lv.{lv} (have {skill_levels.get(sk, 1)})"
+                for sk, lv in _parse_req_levels(n.get("unlock_requirements"))
+                if skill_levels.get(sk, 1) < lv
+            ]
+            if free_major > 0:
+                if not unmet:
+                    unlockable_majors.append(n["id"])
+                else:
+                    blocked_majors.append({"id": n["id"], "unmet_requirements": unmet})
+
         rec: dict[str, Any] = {
             "id": cid,
             "name": meta["name"],
@@ -170,17 +247,35 @@ def compute_offline_astrology(save_obj: Any, constellation_filter: str | None = 
             "minor_nodes_per_major_node": per_major,
             "unlocked_minor_nodes": unlocked_minors,
             "unlocked_major_nodes": unlocked_majors,
+            "unlockable_minor_nodes": unlockable_minors,
+            "unlockable_major_nodes": unlockable_majors,
         }
+        if blocked_minors:
+            rec["blocked_minor_nodes"] = blocked_minors
+        if blocked_majors:
+            rec["blocked_major_nodes"] = blocked_majors
         if needle:
             # Detailed per-node view when filtering a specific constellation
             rec["minor_node_unlock_knowledge"] = curve
             rec["per_minor_node_bonuses"] = meta.get("per_minor_node_bonuses", "")
             rec["minor_nodes"] = [
-                {**n, "unlocked": n["id"] in unlocked_minor_set}
+                {
+                    **n,
+                    "unlocked": n["id"] in unlocked_minor_set,
+                    "requirements_met": not any(
+                        skill_levels.get(sk, 1) < lv for sk, lv in _parse_req_levels(n.get("unlock_requirements"))
+                    ),
+                }
                 for n in meta.get("minor_nodes") or []
             ]
             rec["major_nodes"] = [
-                {**n, "unlocked": n["id"] in unlocked_major_set}
+                {
+                    **n,
+                    "unlocked": n["id"] in unlocked_major_set,
+                    "requirements_met": not any(
+                        skill_levels.get(sk, 1) < lv for sk, lv in _parse_req_levels(n.get("unlock_requirements"))
+                    ),
+                }
                 for n in meta.get("major_nodes") or []
             ]
         out_cons.append(rec)
@@ -418,11 +513,48 @@ def search_knowledge_data(query: str, kind: str | None = None, limit: int = 25) 
         if hits:
             results["quests"] = hits
 
+    if kind in (None, "shop"):
+        shop_idx = load_shop_index()
+        shop_purchases = shop_idx.get("purchases") or {}
+        if shop_purchases:
+            hits = []
+            deprecated_hits = []
+            for sid, sp in shop_purchases.items():
+                hay = " ".join([
+                    sid,
+                    sp.get("name") or "",
+                    sp.get("name_zh") or "",
+                    sp.get("subcategory") or "",
+                    sp.get("provides_summary") or "",
+                ]).lower()
+                if q in hay:
+                    rec = {
+                        "id": sid,
+                        "name": sp.get("name") or "",
+                        "name_zh": sp.get("name_zh") or "",
+                        "subcategory": sp.get("subcategory"),
+                        "costs": sp.get("costs_summary") or sp.get("costs"),
+                        "buy_limit": sp.get("buy_limit"),
+                        "requirements": sp.get("req_summary") or "",
+                        "provides": sp.get("provides_summary") or "",
+                    }
+                    if sp.get("active", True):
+                        hits.append(rec)
+                        if len(hits) >= limit:
+                            break
+                    else:
+                        rec["deprecated"] = True
+                        deprecated_hits.append(rec)
+            if hits:
+                results["shop"] = hits
+            elif deprecated_hits:
+                results["shop_deprecated"] = deprecated_hits[:limit]
+
     p = DATA_DIR / "MelvorBase.json"
     if p.is_file() and kind in (None, "shop", "enemy", "combat", "recipe"):
         raw = json.loads(p.read_text(encoding="utf-8"))
         objs = raw.get("Objects", {})
-        if kind in (None, "shop"):
+        if kind in (None, "shop") and "shop" not in results and not load_shop_index().get("purchases"):
             hits = []
             for sp in objs.get("ShopPurchase", []):
                 sid = _norm_id(sp["Id"])
@@ -492,13 +624,56 @@ def search_knowledge_data(query: str, kind: str | None = None, limit: int = 25) 
     return {"query": query, "results": results}
 
 
+def _suggest_active_shop_alternatives(deprecated_id: str, active_purchases: dict[str, dict]) -> list[str]:
+    short = deprecated_id.split(":")[-1]
+    tier_prefixes = ("Copper", "Iron", "Steel", "Mithril", "Adamant", "Rune", "Dawnsteel", "Dragon")
+    tier = next((t for t in tier_prefixes if short.startswith(t)), "")
+    suggestions: list[str] = []
+    if short.endswith("Pickaxe"):
+        if tier and f"MelvorBase:{tier}PickaxeHead" in active_purchases:
+            suggestions.append(f"MelvorBase:{tier}PickaxeHead")
+        suggestions.extend(["MelvorBase:YewPickaxeHandle", "MelvorBase:BasicPickaxeBinding"])
+    elif short.endswith("Axe"):
+        if tier and f"MelvorBase:{tier}AxeHead" in active_purchases:
+            suggestions.append(f"MelvorBase:{tier}AxeHead")
+        suggestions.extend(["MelvorBase:YewAxeHandle", "MelvorBase:BasicAxeBinding"])
+    elif short.endswith("FishingRod"):
+        suggestions.extend(["MelvorBase:MapleFishingPole", "MelvorBase:YewFishingPole", "MelvorBase:IronFishingHook", "MelvorBase:BasicFishingLine"])
+    return [s for s in suggestions if s in active_purchases and active_purchases[s].get("active", True)][:4]
+
+
+def _collect_shop_prereq_chain(
+    sp_id: str,
+    purchases: dict[str, dict],
+    seen: set[str] | None = None,
+    depth: int = 0,
+) -> list[tuple[str, int]]:
+    if depth > 12:
+        return []
+    if seen is None:
+        seen = set()
+    if sp_id in seen:
+        return []
+    seen.add(sp_id)
+    meta = purchases.get(sp_id) or {}
+    out: list[tuple[str, int]] = []
+    for rp in meta.get("req_purchases") or []:
+        rid = _norm_id(rp.get("purchase"))
+        ramt = max(1, int(rp.get("amount") or 1))
+        if rid:
+            out.extend(_collect_shop_prereq_chain(rid, purchases, seen, depth + 1))
+            out.append((rid, ramt))
+    return out
+
+
 def validate_plan_dict(
     plan: dict[str, Any],
     player_max_hp: int | None = None,
     auto_eat_threshold: float = 0.25,
+    player_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Statically validate an Action Plan against MelvorBase.json schemas,
-    including Agility / Thieving / Combat death risk checks."""
+    active shop catalogs, prerequisite/cost readiness, and death-risk safety."""
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -526,7 +701,38 @@ def validate_plan_dict(
     ranch_animals_set = ids.get("RanchingAnimal", set())
     agility_courses = load_agility_index().get("courses", {})
     astro_idx = load_astrology_index()
+    shop_idx = load_shop_index()
+    shop_meta_map: dict[str, dict] = shop_idx.get("purchases") or {}
+    deprecated_shop_set: set[str] = set(shop_idx.get("deprecated_ids") or [])
+    recipe_display_reqs = load_recipe_display_reqs()
     ae_hp = int(round(auto_eat_threshold * player_max_hp)) if player_max_hp else None
+
+    has_ctx = isinstance(player_context, dict)
+    sim_skills: dict[str, int] = dict(player_context.get("skills") or {}) if has_ctx else {}
+    sim_purchased: dict[str, int] = dict(player_context.get("shop_purchased") or {}) if has_ctx else {}
+    sim_bank: dict[str, int] = dict(player_context.get("bank") or {}) if has_ctx else {}
+    sim_currencies: dict[str, int] = dict(player_context.get("currencies") or {}) if has_ctx else {}
+    sim_astro: dict[str, dict[str, Any]] = {}
+    if has_ctx and isinstance(player_context.get("astrology"), dict):
+        for k, v in player_context["astrology"].items():
+            if isinstance(v, dict):
+                sim_astro[k] = {
+                    "free_minor": int(v.get("free_minor_slots") or 0),
+                    "free_major": int(v.get("free_major_slots") or 0),
+                    "unlocked_minor": set(v.get("unlocked_minor_nodes") or []),
+                    "unlocked_major": set(v.get("unlocked_major_nodes") or []),
+                    "per_major": int(v.get("minor_nodes_per_major_node") or 4),
+                    "avail_major": int(v.get("available_major_slots") or 0),
+                }
+    trained_skills: set[str] = set()
+    income_step_seen = False
+    produced_item_steps: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+    planned_shop_indices: dict[str, list[int]] = {}
+    for s_i, s_obj in enumerate(steps):
+        if isinstance(s_obj, dict) and str(s_obj.get("op") or "").strip().lower() == "shop_buy":
+            sp_i = _norm_id((s_obj.get("params") or {}).get("purchase") or (s_obj.get("params") or {}).get("id"))
+            if sp_i:
+                planned_shop_indices.setdefault(sp_i, []).append(s_i)
 
     for idx, step in enumerate(steps):
         prefix = f"step[{idx}]"
@@ -551,6 +757,20 @@ def validate_plan_dict(
         # Op-specific validation
         if op == "start_action":
             ent = _norm_id(params.get("entity"))
+            if ent:
+                trained_skills.add(ent)
+                if ent in ("MelvorBase:Thieving", "MelvorBase:Mining", "MelvorBase:Woodcutting", "MelvorBase:Fishing", "MelvorBase:Cooking", "MelvorBase:Smithing"):
+                    income_step_seen = True
+                until_s = step.get("until") if isinstance(step.get("until"), dict) else {}
+                iq = until_s.get("item_qty") if isinstance(until_s.get("item_qty"), dict) else None
+                if iq and iq.get("item"):
+                    produced_item_steps.setdefault(_norm_id(iq["item"]), []).append((idx, step))
+                ig = until_s.get("item_gained") if isinstance(until_s.get("item_gained"), dict) else None
+                if ig and ig.get("item"):
+                    produced_item_steps.setdefault(_norm_id(ig["item"]), []).append((idx, step))
+                rec_id = _norm_id(params.get("recipe"))
+                if rec_id:
+                    produced_item_steps.setdefault(rec_id, []).append((idx, step))
             if not ent:
                 errors.append(f"{prefix}: start_action requires params.entity")
             elif entities_set and ent not in entities_set:
@@ -558,6 +778,10 @@ def validate_plan_dict(
             rec = _norm_id(params.get("recipe"))
             if rec and recipes_set and rec not in recipes_set:
                 warnings.append(f"{prefix}: recipe {rec!r} not found in standard recipe registries (double-check ID)")
+            if rec and rec in recipe_display_reqs:
+                warnings.append(
+                    f"{prefix}: recipe {rec!r} has DisplayRequirements ({', '.join(recipe_display_reqs[rec])}) — verify quest step is active when this step runs."
+                )
             if ent == "MelvorBase:Thieving" and not safety:
                 warnings.append(f"{prefix}: Thieving step has no safety guard (set min_food_qty / proactive_eat)")
             if ent == "MelvorBase:Hunting" and params.get("trap"):
@@ -614,8 +838,46 @@ def validate_plan_dict(
                     errors.append(f"{prefix}: unknown AstrologyConstellation {con!r}")
                 if astro_idx.get("nodes") and node not in astro_idx["nodes"]:
                     errors.append(f"{prefix}: unknown AstrologyNode {node!r}")
+                elif astro_idx.get("nodes"):
+                    nmeta = astro_idx["nodes"][node]
+                    if nmeta.get("constellation") and nmeta["constellation"] != con:
+                        errors.append(
+                            f"{prefix}: AstrologyNode {node!r} belongs to {nmeta['constellation']!r}, not {con!r}"
+                        )
+                    is_maj = bool(nmeta.get("major"))
+                    if has_ctx:
+                        for sk, req_lvl in _parse_req_levels(nmeta.get("unlock_requirements")):
+                            if sim_skills.get(sk, 1) < req_lvl and sk not in trained_skills:
+                                warnings.append(
+                                    f"{prefix}: {node!r} requires {sk.split(':')[-1]} Lv.{req_lvl} "
+                                    f"(currently Lv.{sim_skills.get(sk, 1)}, no earlier training step found)."
+                                )
+                        ast = sim_astro.get(con)
+                        if ast:
+                            if is_maj:
+                                if node in ast["unlocked_major"]:
+                                    warnings.append(f"{prefix}: Astrology node {node!r} already unlocked.")
+                                elif ast["free_major"] <= 0:
+                                    warnings.append(f"{prefix}: Constellation {con!r} currently has 0 free major slots.")
+                                else:
+                                    ast["free_major"] -= 1
+                                    ast["unlocked_major"].add(node)
+                            else:
+                                if node in ast["unlocked_minor"]:
+                                    warnings.append(f"{prefix}: Astrology node {node!r} already unlocked.")
+                                elif ast["free_minor"] <= 0:
+                                    warnings.append(f"{prefix}: Constellation {con!r} currently has 0 free minor slots.")
+                                else:
+                                    ast["free_minor"] -= 1
+                                    ast["unlocked_minor"].add(node)
+                                    per_m = max(1, ast["per_major"])
+                                    new_avail_maj = len(ast["unlocked_minor"]) // per_m
+                                    if new_avail_maj > ast["avail_major"]:
+                                        ast["free_major"] += new_avail_maj - ast["avail_major"]
+                                        ast["avail_major"] = new_avail_maj
 
         elif op == "combat_fight":
+            income_step_seen = True
             area = _norm_id(params.get("area"))
             enemy = _norm_id(params.get("enemy"))
             if not area or not enemy:
@@ -629,6 +891,7 @@ def validate_plan_dict(
                 warnings.append(f"{prefix}: combat_fight has no safety.min_food_qty guard")
 
         elif op == "combat_dungeon":
+            income_step_seen = True
             dung = _norm_id(params.get("dungeon"))
             if not dung:
                 errors.append(f"{prefix}: combat_dungeon requires params.dungeon")
@@ -639,12 +902,109 @@ def validate_plan_dict(
 
         elif op == "shop_buy":
             sp = _norm_id(params.get("purchase") or params.get("id"))
+            qty = max(1, int(params.get("quantity") or 1))
+            buy_prereqs = bool(params.get("buy_prereqs") or params.get("auto_prereqs"))
+            allow_unlisted = bool(params.get("allow_unlisted"))
+            skip_if_purchased = bool(params.get("skip_if_purchased", True))
+
             if not sp:
                 errors.append(f"{prefix}: shop_buy requires params.purchase")
             elif shop_set and sp not in shop_set:
                 errors.append(f"{prefix}: unknown ShopPurchase {sp!r}")
+            elif (sp in deprecated_shop_set or (sp in shop_meta_map and not shop_meta_map[sp].get("active", True))) and not allow_unlisted:
+                alts = _suggest_active_shop_alternatives(sp, shop_meta_map)
+                alt_hint = f" Active replacements: {', '.join(alts)}." if alts else " Search active shop via search_knowledge(..., kind='shop')."
+                errors.append(
+                    f"{prefix}: ShopPurchase {sp!r} is deprecated/unlisted (not in active MelvorBase:Shop.Purchases).{alt_hint}"
+                )
+            elif sp in shop_meta_map:
+                sp_meta = shop_meta_map[sp]
+                buy_limit = int(sp_meta.get("buy_limit") or 0)
+                cur_bought = sim_purchased.get(sp, 0)
+
+                if buy_limit > 0 and cur_bought >= buy_limit:
+                    if skip_if_purchased:
+                        warnings.append(
+                            f"{prefix}: shop_buy {sp!r} already purchased ({cur_bought}/{buy_limit}); bridge will skip as already_purchased."
+                        )
+                    else:
+                        warnings.append(
+                            f"{prefix}: shop_buy {sp!r} already at buy_limit ({cur_bought}/{buy_limit}) with skip_if_purchased=false -> will fail."
+                        )
+                else:
+                    # Check ShopPurchase prerequisite chain
+                    chain = _collect_shop_prereq_chain(sp, shop_meta_map)
+                    if buy_prereqs:
+                        eff_steps = [(rid, ramt) for rid, ramt in chain if sim_purchased.get(rid, 0) < ramt] + [(sp, qty)]
+                    else:
+                        eff_steps = [(sp, qty)]
+                        for rp in sp_meta.get("req_purchases") or []:
+                            rid = _norm_id(rp.get("purchase"))
+                            ramt = max(1, int(rp.get("amount") or 1))
+                            later_steps = [k for k in planned_shop_indices.get(rid, []) if k > idx]
+                            if later_steps:
+                                errors.append(
+                                    f"{prefix}: shop_buy {sp!r} requires prerequisite {rid!r} which is scheduled LATER at step[{later_steps[0]}]!"
+                                )
+                            elif has_ctx and sim_purchased.get(rid, 0) < ramt:
+                                warnings.append(
+                                    f"{prefix}: shop_buy {sp!r} requires prerequisite {rid!r} ({sim_purchased.get(rid, 0)}/{ramt}) "
+                                    f"which is not owned and not bought earlier in plan — add it before {prefix} or set params.buy_prereqs=true."
+                                )
+
+                    # Check skill level requirements & item/currency budgets across simulated steps
+                    for target_id, target_qty in eff_steps:
+                        tmeta = shop_meta_map.get(target_id) or {}
+                        for rl in tmeta.get("req_levels") or []:
+                            sk = _norm_id(rl.get("skill"))
+                            req_lvl = int(rl.get("level") or 1)
+                            if has_ctx and sim_skills.get(sk, 1) < req_lvl and sk not in trained_skills:
+                                warnings.append(
+                                    f"{prefix}: {target_id!r} requires {sk.split(':')[-1]} Lv.{req_lvl} "
+                                    f"(currently Lv.{sim_skills.get(sk, 1)}, no earlier training step found)."
+                                )
+
+                        costs = tmeta.get("costs") or {}
+                        for ci in costs.get("items") or []:
+                            iid = _norm_id(ci.get("item"))
+                            need = int(ci.get("quantity") or 0) * target_qty
+                            have = sim_bank.get(iid, 0) if has_ctx else None
+                            producers = produced_item_steps.get(iid, [])
+                            if has_ctx and have is not None:
+                                if have < need:
+                                    if not producers:
+                                        warnings.append(
+                                            f"{prefix}: {target_id!r} needs {need}x {iid} (currently {have}, short {need - have}) "
+                                            f"with no earlier gathering/crafting step in plan."
+                                        )
+                                    else:
+                                        p_idx, p_step = producers[-1]
+                                        p_until = p_step.get("until") or {}
+                                        p_mode = str(p_step.get("until_mode") or "any").lower()
+                                        if p_mode == "any" and p_until.get("duration_seconds") and p_until.get("item_qty"):
+                                            warnings.append(
+                                                f"{prefix}: {target_id!r} depends on step[{p_idx}] for {iid} (need {need}, have {have}), "
+                                                f"but step[{p_idx}] uses until_mode='any' with duration_seconds={p_until['duration_seconds']} which may time out short!"
+                                            )
+                                sim_bank[iid] = max(0, have - need)
+
+                        for cc in costs.get("currencies") or []:
+                            cid = _norm_id(cc.get("currency"))
+                            need = int(cc.get("quantity") or 0) * target_qty
+                            if has_ctx:
+                                have = sim_currencies.get(cid, 0)
+                                if have < need and not income_step_seen:
+                                    warnings.append(
+                                        f"{prefix}: {target_id!r} needs {need:,} {cid.split(':')[-1]} (currently {have:,}, short {need - have:,}) "
+                                        f"before any GP/currency-earning step."
+                                    )
+                                sim_currencies[cid] = have - need
+
+                        sim_purchased[target_id] = sim_purchased.get(target_id, 0) + target_qty
 
         elif op in ("bank_sell", "bank_open", "bank_bury", "equip", "equip_tool", "select_food"):
+            if op in ("bank_sell", "bank_open"):
+                income_step_seen = True
             it = _norm_id(params.get("item"))
             if op != "select_food" and not it:
                 errors.append(f"{prefix}: {op} requires params.item")

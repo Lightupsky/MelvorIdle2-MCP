@@ -5,7 +5,8 @@
 > - 每个星座共有 **16 个次节点（Minor Nodes）** 与 **4 个主节点（Major Nodes）**。
 > - 次节点解锁**不消耗知识值**，而是按星座累计知识（`Knowledge`）达到 `MinorNodeUnlockKnowledge[k]` 阈值获得解锁槽位（每解 1 个次节点还额外叠加 `PerMinorNodeBonuses` 如 +2% 知识获取）。
 > - 每解锁 **`MinorNodesPerMajorNode`（默认 4）个次节点**，自动获得 **1 个主节点（Major Node）** 解锁名额（免费解锁任意满足等级要求的主节点）。
-> - 调度器解锁操作：`op: "astrology_unlock_node"`, `params: { "constellation": "MelvorBase:Deedree", "node": "MelvorBase:DeedreeA1", "major": false }`。
+> - 调度器解锁操作：`op: "astrology_unlock_node"`, `params: { "constellation": "MelvorBase:Deedree", "node": "MelvorBase:DeedreeA1", "skip_if_unlocked": true }`（自动识别主/次节点）。
+> - **解锁避坑**：`free_minor_slots > 0` **不等于**可解锁——每个主/次节点均有独立技能等级 `UnlockRequirements`！编排计划前务必通过 `get_astrology()` 核实 `unlockable_minor_nodes` / `unlockable_major_nodes`。
 
 ## 星座总览（Constellations）
 

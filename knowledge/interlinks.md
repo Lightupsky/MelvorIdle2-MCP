@@ -1,6 +1,6 @@
 # 跨技能 / 战斗 / 任务 / 商店物品联动
 
-> 由 `MelvorBase.json` 自动推导，共 **545** 个跨系统流转物品。
+> 由 `MelvorBase.json` 自动推导，共 **544** 个跨系统流转物品。
 
 | 物品 ID | 名称 | 售价(GP) | 产出方 | 消耗方 |
 |---|---|---|---|---|
@@ -29,18 +29,18 @@
 | `MelvorBase:AmuletOfRanged` | Amulet of Ranged | 656 | Combat | ItemUpgrade |
 | `MelvorBase:Apple` | Apple | 14 | Combat, Farming | Cooking |
 | `MelvorBase:ApplePie` | Apple Pie | 143 | Cooking, Thieving | Shop |
-| `MelvorBase:AppleTreeSeed` | Apple Tree Seed | 270 | Shop, Thieving | Farming |
+| `MelvorBase:AppleTreeSeed` | Apple Tree Seed | 270 | Thieving | Farming |
 | `MelvorBase:Ash` | Ash | 3 | Combat, Firemaking | Herblore |
 | `MelvorBase:AshenLog` | Ashen Log | 212 | Farming, Woodcutting | Firemaking, Shop |
 | `MelvorBase:AshenTreeSeed` | Ashen Tree Seed | 7808 | Woodcutting | Farming |
 | `MelvorBase:AstralRune` | Astral Rune | 19 | Combat, Runecrafting, Thieving | Crafting, Herblore, Runecrafting |
 | `MelvorBase:AttunedEssence` | Attuned Essence | 1 | Combat, Mining, Thieving | Herblore |
 | `MelvorBase:Banana` | Banana | 23 | Combat, Farming | Cooking, Herblore |
-| `MelvorBase:BananaTreeSeed` | Banana Tree Seed | 162 | Shop, Thieving | Farming |
+| `MelvorBase:BananaTreeSeed` | Banana Tree Seed | 162 | Thieving | Farming |
 | `MelvorBase:BankChestKeyHalfA` | Bank Chest Key Half (a) | 87590 | Thieving | ItemUpgrade |
 | `MelvorBase:BankChestKeyHalfB` | Bank Chest Key Half (b) | 75674 | Thieving | ItemUpgrade |
 | `MelvorBase:BarrentoeHerb` | Barrentoe Herb | 25 | Farming | Herblore |
-| `MelvorBase:BarrentoeHerbSeed` | Barrentoe Herb Seed | 737 | Combat, Hunting, Shop, Thieving | Farming |
+| `MelvorBase:BarrentoeHerbSeed` | Barrentoe Herb Seed | 737 | Combat, Hunting, Thieving | Farming |
 | `MelvorBase:BasicBait` | Basic Bait | 1 | Cooking, Thieving | Shop |
 | `MelvorBase:BasicDough` | Basic Dough | 2 | Cooking, Shop, Thieving | Cooking |
 | `MelvorBase:BasicWizardMitts` | Basic Wizard Mitts | 1676 | Combat | Shop |
@@ -51,7 +51,7 @@
 | `MelvorBase:Beeswax` | Beeswax | 1 | Ranching | Herblore, Shop, Smithing |
 | `MelvorBase:BelraCrystal` | Belra Crystal | 602095 | Hunting | Beastcrafting |
 | `MelvorBase:BigBone` | Big Bone | 8 | Combat, Hunting, Thieving | Beastcrafting, Cooking, Firemaking, Herblore |
-| `MelvorBase:BlackDragonhide` | Black Dragonhide | 176 | Combat, Ranching, Shop | Beastcrafting, Crafting, Herblore, Shop |
+| `MelvorBase:BlackDragonhide` | Black Dragonhide | 176 | Combat, Ranching | Beastcrafting, Crafting, Herblore, Shop |
 | `MelvorBase:BlackDragonhideLeather` | Black Dragonhide Leather | 117 | Crafting, Shop | Beastcrafting |
 | `MelvorBase:BlackDragonscaleShield` | Black Dragonscale Shield | 3065 | Beastcrafting | ItemUpgrade |
 | `MelvorBase:BlackFang` | Black Fang | 84 | Hunting | Beastcrafting, ItemUpgrade |
@@ -69,7 +69,7 @@
 | `MelvorBase:BloodhawkTalon` | Blood Hawk Talon | 1 | Hunting, Thieving | Beastcrafting, Herblore |
 | `MelvorBase:BloodRune` | Blood Rune | 9 | Combat, Runecrafting | Beastcrafting, Crafting, Herblore, Runecrafting |
 | `MelvorBase:BloodSpikesStaff` | Blood Spikes Staff | 145537 | Combat | ItemUpgrade, Shop |
-| `MelvorBase:BlueDragonhide` | Blue Dragonhide | 57 | Combat, Ranching, Shop | Crafting, Shop |
+| `MelvorBase:BlueDragonhide` | Blue Dragonhide | 57 | Combat, Ranching | Crafting, Shop |
 | `MelvorBase:BlueDragonhideLeather` | Blue Dragonhide Leather | 49 | Crafting, Shop | Beastcrafting |
 | `MelvorBase:BodyRune` | Body Rune | 3 | Combat, Runecrafting, Shop, Thieving | Runecrafting, Shop |
 | `MelvorBase:Bone` | Bone | 2 | Combat, Hunting | Beastcrafting, Cooking, Firemaking, Herblore, ItemUpgrade, Shop |
@@ -104,7 +104,7 @@
 | `MelvorBase:Charcoal` | Charcoal | 3 | Combat, Firemaking, Thieving | Farming, Herblore, Shop |
 | `MelvorBase:Cheese` | Cheese | 4 | Cooking, Shop, Thieving | Cooking |
 | `MelvorBase:Cherry` | Cherry | 26 | Farming | Cooking |
-| `MelvorBase:CherryTreeSeed` | Cherry Tree Seed | 405 | Shop, Thieving | Farming |
+| `MelvorBase:CherryTreeSeed` | Cherry Tree Seed | 405 | Thieving | Farming |
 | `MelvorBase:Chicken` | Chicken | 20 | Cooking | Cooking, Herblore |
 | `MelvorBase:ChickenSandwich` | Chicken Sandwich | 168 | Cooking, Thieving | Cooking |
 | `MelvorBase:Cinder` | Cinder | 3 | Firemaking | Herblore, Shop |
@@ -123,7 +123,7 @@
 | `MelvorBase:CopperSword` | Copper Sword | 29 | Combat, Smithing | Quest(MQ2) |
 | `MelvorBase:Corn` | Corn | 8 | Farming, Thieving | Cooking, Farming, Farming(Mill) |
 | `MelvorBase:CornSeed` | Corn Seed | 16 | Thieving | Farming |
-| `MelvorBase:Cowhide` | Cowhide | 8 | Combat, Hunting, Ranching, Shop, Thieving | Crafting, Shop |
+| `MelvorBase:Cowhide` | Cowhide | 8 | Combat, Hunting, Ranching, Thieving | Crafting, Shop |
 | `MelvorBase:CrushedBone` | Crushed Bone | 2 | Beastcrafting | Herblore |
 | `MelvorBase:CulToragCore` | Cul Torag Core | 2638244 | Hunting | Beastcrafting, Smithing |
 | `MelvorBase:DawnsteelArrows` | Dawnsteel Arrows | 12 | Fletching | Herblore |
@@ -219,8 +219,8 @@
 | `MelvorBase:GracefulBoots` | Graceful Boots | 99145 | Shop | ItemUpgrade |
 | `MelvorBase:GracefulHeadwear` | Graceful Headwear | 99145 | Shop | ItemUpgrade |
 | `MelvorBase:GracefulPants` | Graceful Pants | 99145 | Shop | ItemUpgrade |
-| `MelvorBase:Grain` | Grain | 1 | Farming(Mill), Shop, Thieving | Cooking, Shop |
-| `MelvorBase:GreenDragonhide` | Green Dragonhide | 45 | Combat, Ranching, Shop | Crafting, Shop |
+| `MelvorBase:Grain` | Grain | 1 | Farming(Mill), Thieving | Cooking, Shop |
+| `MelvorBase:GreenDragonhide` | Green Dragonhide | 45 | Combat, Ranching | Crafting, Shop |
 | `MelvorBase:GreenDragonhideLeather` | Green Dragonhide Leather | 44 | Crafting, Shop | Beastcrafting |
 | `MelvorBase:GreenToadskin` | Green Toadskin | 57 | Hunting | Beastcrafting |
 | `MelvorBase:GriffinBow` | Griffin Bow | 5198 | Beastcrafting | ItemUpgrade |
@@ -265,7 +265,7 @@
 | `MelvorBase:MahoganyLog` | Mahogany Log | 46 | Farming, Thieving, Woodcutting | Beastcrafting, Crafting, Firemaking, Fletching, Shop |
 | `MelvorBase:MahoganyTreeSeed` | Mahogany Tree Seed | 2701 | Woodcutting | Farming |
 | `MelvorBase:Mango` | Mango | 15 | Farming | Cooking |
-| `MelvorBase:MangoTreeSeed` | Mango Tree Seed | 473 | Shop, Thieving | Farming |
+| `MelvorBase:MangoTreeSeed` | Mango Tree Seed | 473 | Thieving | Farming |
 | `MelvorBase:MantalymeHerb` | Mantalyme Herb | 9 | Farming | Firemaking, Herblore |
 | `MelvorBase:MantalymeHerbSeed` | Mantalyme Herb Seed | 32 | Combat, Hunting, Thieving | Farming |
 | `MelvorBase:MapleLog` | Maple Log | 33 | Thieving, Woodcutting | Beastcrafting, Crafting, Firemaking, Fletching, Shop |
@@ -313,11 +313,11 @@
 | `MelvorBase:Onion` | Onion | 3 | Farming, Thieving | Cooking, Farming, Shop |
 | `MelvorBase:OnionSeed` | Onion Seed | 2 | Combat, Thieving | Farming |
 | `MelvorBase:Orange` | Orange | 13 | Farming | Cooking, Herblore |
-| `MelvorBase:OrangeTreeSeed` | Orange Tree Seed | 386 | Shop, Thieving | Farming |
+| `MelvorBase:OrangeTreeSeed` | Orange Tree Seed | 386 | Thieving | Farming |
 | `MelvorBase:OxilymeHerb` | Oxilyme Herb | 8 | Farming | Herblore |
 | `MelvorBase:OxilymeHerbSeed` | Oxilyme Herb Seed | 74 | Combat, Hunting, Thieving | Farming |
 | `MelvorBase:EmptyVial` | Pack of Vials | 1 | Crafting, Firemaking, Shop, Thieving | Crafting, Herblore |
-| `MelvorBase:PeachTreeSeed` | Peach Tree Seed | 360 | Shop, Thieving | Farming |
+| `MelvorBase:PeachTreeSeed` | Peach Tree Seed | 360 | Thieving | Farming |
 | `MelvorBase:PenrilHerb` | Penril Herb | 5 | Farming | Cooking, Herblore |
 | `MelvorBase:PenrilHerbSeed` | Penril Herb Seed | 10 | Combat, Hunting, Thieving | Farming |
 | `MelvorBase:PhantomVeil` | Phantom Veil | 127 | Hunting | Beastcrafting |
@@ -366,7 +366,7 @@
 | `MelvorBase:RawTrout` | Raw Trout | 42 | Combat, Fishing | Cooking |
 | `MelvorBase:RawTuna` | Raw Tuna | 313 | Combat, Fishing | Cooking |
 | `MelvorBase:RawWhale` | Raw Whale | 4500 | Fishing | Cooking |
-| `MelvorBase:RedDragonhide` | Red Dragonhide | 58 | Combat, Ranching, Shop | Crafting, Herblore, Shop |
+| `MelvorBase:RedDragonhide` | Red Dragonhide | 58 | Combat, Ranching | Crafting, Herblore, Shop |
 | `MelvorBase:RedDragonhideLeather` | Red Dragonhide Leather | 77 | Crafting, Shop | Beastcrafting, Shop |
 | `MelvorBase:RedwoodLog` | Redwood Log | 342 | Farming, Thieving, Woodcutting | Beastcrafting, Crafting, Firemaking, Fletching, Shop |
 | `MelvorBase:RedwoodTreeSeed` | Redwood Tree Seed | 21026 | Woodcutting | Farming |
@@ -377,7 +377,6 @@
 | `MelvorBase:ReliefRationsMeat` | Relief Rations (Meat) | 1 | Cooking | Quest(MQ9) |
 | `MelvorBase:ReliefRationsSeafood` | Relief Rations (Seafood) | 1 | Cooking | Quest(MQ9) |
 | `MelvorBase:ReliefRationsVeggie` | Relief Rations (Veggie) | 1 | Cooking | Quest(MQ9) |
-| `MelvorBase:ResonatingScarstone` | Resonating Scarstone | 54 | Combat | Shop |
 | `MelvorBase:Rope` | Rope | 5 | Combat, Crafting, Fishing, Thieving | Crafting, Herblore, Shop |
 | `MelvorBase:RoyalHoney` | Royal Honey | 354 | Combat | ItemUpgrade, Shop |
 | `MelvorBase:Ruby` | Ruby | 64 | Crafting, Thieving | Beastcrafting, Crafting, Fletching |

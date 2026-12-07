@@ -1,6 +1,6 @@
 # Shop（商店，含完整价格与购买条件）
 
-> 实体 ID：`MelvorBase:Shop` | 组件：`Shop` | 共 **499** 件商品（全部价格离线提取自 `MelvorBase.json`）。
+> 实体 ID：`MelvorBase:Shop` | 组件：`Shop` | 当前在售 **461** 件商品（另已剔除 **38** 件旧版已下架/隐藏 `ShopPurchase` 定义，如旧版一体式 `CopperPickaxe` 等，已被新工具配件 `*Head`/`*Handle`/`*Pole`/`*Binding` 替代）。
 
 ## Arena Reward Shop (`AgilityArenaRewardShop`)
 
@@ -321,16 +321,9 @@
 | `MelvorBase:Wine` | Wine | 100 Gold Pieces | ∞ | Wine |  |
 | `MelvorBase:NormalScarecrow` | Normal Scarecrow | 50 Gold Pieces, 5× Normal Log | ∞ | Normal Scarecrow | Farming Lv.5 |
 | `MelvorBase:WillowScarecrow` | Willow Scarecrow | 150 Gold Pieces, 5× Willow Log | ∞ | Willow Scarecrow | Farming Lv.30 |
-| `MelvorBase:BananaTreeSeed` | Banana Tree Seed | 100,000 Gold Pieces | 50 | Banana Tree Seed | Farming Lv.35 |
-| `MelvorBase:AppleTreeSeed` | Apple Tree Seed | 100,000 Gold Pieces | 50 | Apple Tree Seed | Farming Lv.50 |
 | `MelvorBase:MapleScarecrow` | Maple Scarecrow | 300 Gold Pieces, 5× Maple Log | ∞ | Maple Scarecrow | Farming Lv.50 |
-| `MelvorBase:CherryTreeSeed` | Cherry Tree Seed | 200,000 Gold Pieces | 50 | Cherry Tree Seed | Farming Lv.60 |
-| `MelvorBase:PeachTreeSeed` | Peach Tree Seed | 300,000 Gold Pieces | 50 | Peach Tree Seed | Farming Lv.70 |
 | `MelvorBase:AshenScarecrow` | Ashen Scarecrow | 600 Gold Pieces, 3× Ashen Log | ∞ | Ashen Scarecrow | Farming Lv.80 |
-| `MelvorBase:OrangeTreeSeed` | Orange Tree Seed | 500,000 Gold Pieces | 50 | Orange Tree Seed | Farming Lv.80 |
 | `MelvorBase:HardOakScarecrow` | Hard Oak Scarecrow | 1,250 Gold Pieces, 5× Hard Oak Log | ∞ | Hard Oak Scarecrow | Farming Lv.85 |
-| `MelvorBase:BarrentoeHerbSeed` | Barrentoe Herb Seed | 10,000 Gold Pieces | 2000 | Barrentoe Herb Seed | Farming Lv.90 |
-| `MelvorBase:MangoTreeSeed` | Mango Tree Seed | 1,000,000 Gold Pieces | 50 | Mango Tree Seed | Farming Lv.95 |
 
 ## Farming Upgrades (`FarmingTools`)
 
@@ -387,33 +380,25 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:CopperFishingRod` | Copper Fishing Rod | 2,000 Gold Pieces, 25× Copper Bar | 1 |  | Fishing Lv.5 |
 | `MelvorBase:CopperReel` | Copper Reel | 1,000 Gold Pieces, 15× Copper Bar | 1 | FlatMaxInterval:-1000 | Fishing Lv.5 |
 | `MelvorBase:WoodenFishingPole` | Wooden Fishing Pole | 1,000 Gold Pieces, 25× Normal Log | 1 | DoublingChance:0.01 | Fishing Lv.5 |
 | `MelvorBase:BasicFishingLine` | Basic Fishing Line | 5,000 Gold Pieces, 50× String | 1 | IncreasedSpecialProductChance:0.05 | Fishing Lv.10 |
-| `MelvorBase:IronFishingRod` | Iron Fishing Rod | 15,000 Gold Pieces, 50× Iron Bar | 1 |  | Fishing Lv.10, Shop:Copper Fishing Rod |
 | `MelvorBase:IronReel` | Iron Reel | 5,000 Gold Pieces, 25× Iron Bar | 1 | FlatMaxInterval:-1000 | Fishing Lv.10, Shop:Copper Reel |
 | `MelvorBase:OakFishingPole` | Oak Fishing Pole | 5,000 Gold Pieces, 35× Oak Log | 1 | DoublingChance:0.02 | Fishing Lv.10, Shop:Wooden Fishing Pole |
-| `MelvorBase:SteelFishingRod` | Steel Fishing Rod | 50,000 Gold Pieces, 100× Steel Bar | 1 |  | Fishing Lv.25, Shop:Iron Fishing Rod |
 | `MelvorBase:SteelReel` | Steel Reel | 15,000 Gold Pieces, 40× Steel Bar | 1 | FlatMaxInterval:-1000 | Fishing Lv.25, Shop:Iron Reel |
 | `MelvorBase:WillowFishingPole` | Willow Fishing Pole | 15,000 Gold Pieces, 45× Willow Log | 1 | DoublingChance:0.02 | Fishing Lv.25, Shop:Oak Fishing Pole |
 | `MelvorBase:WrappedFishingLine` | Wrapped Fishing Line | 15,000 Gold Pieces, 50× Rope | 1 | IncreasedSpecialProductChance:0.05 | Fishing Lv.25, Shop:Basic Fishing Line |
-| `MelvorBase:MithrilFishingRod` | Mithril Fishing Rod | 100,000 Gold Pieces, 150× Mithril Bar | 1 |  | Fishing Lv.35, Shop:Steel Fishing Rod |
 | `MelvorBase:MithrilReel` | Mithril Reel | 30,000 Gold Pieces, 50× Mithril Bar | 1 | FlatMaxInterval:-1000 | Fishing Lv.35, Shop:Steel Reel |
-| `MelvorBase:AdamantFishingRod` | Adamant Fishing Rod | 250,000 Gold Pieces, 200× Adamantite Bar | 1 |  | Fishing Lv.45, Shop:Mithril Fishing Rod |
 | `MelvorBase:AdamantReel` | Adamant Reel | 75,000 Gold Pieces, 75× Adamantite Bar | 1 | FlatMaxInterval:-1000 | Fishing Lv.45, Shop:Mithril Reel |
 | `MelvorBase:LoopedFishingLine` | Looped Fishing Line | 30,000 Gold Pieces, 100× Spider Silk | 1 | IncreasedSpecialProductChance:0.05 | Fishing Lv.45, Shop:Wrapped Fishing Line |
 | `MelvorBase:MapleFishingPole` | Maple Fishing Pole | 30,000 Gold Pieces, 60× Maple Log | 1 | DoublingChance:0.02 | Fishing Lv.45, Shop:Willow Fishing Pole |
 | `MelvorBase:IronsteelReelCoating` | Ironsteel Reel Coating | 100,000 Gold Pieces, 100× Ironsteel Bar | 1 | FlatFishChance:0.01; FlatFishChance:0.01; FlatFishChance:0.01 | Fishing Lv.50 |
-| `MelvorBase:RuneFishingRod` | Rune Fishing Rod | 500,000 Gold Pieces, 350× Runite Bar | 1 |  | Fishing Lv.55, Shop:Adamant Fishing Rod |
 | `MelvorBase:RuneReel` | Rune Reel | 150,000 Gold Pieces, 125× Runite Bar | 1 | FlatMaxInterval:-1000 | Fishing Lv.55, Shop:Adamant Reel |
 | `MelvorBase:ReinforcedFishingLine` | Reinforced Fishing Line | 150,000 Gold Pieces, 100× Reinforced String, 50× Beeswax | 1 | IncreasedSpecialProductChance:0.05 | Fishing Lv.60, Shop:Looped Fishing Line |
 | `MelvorBase:YewFishingPole` | Yew Fishing Pole | 75,000 Gold Pieces, 80× Yew Log | 1 | DoublingChance:0.02 | Fishing Lv.60, Shop:Maple Fishing Pole |
 | `MelvorBase:BolsteredFishingLine` | Bolstered Fishing Line | 500,000 Gold Pieces, 600× Reinforced String, 30× Cinder | 1 | IncreasedSpecialProductChance:0.1 | Fishing Lv.70, Shop:Reinforced Fishing Line |
-| `MelvorBase:DawnsteelFishingRod` | Dawnsteel Fishing Rod | 1,500,000 Gold Pieces, 650× Dawnsteel Bar | 1 |  | Fishing Lv.70, Shop:Rune Fishing Rod |
 | `MelvorBase:DawnsteelReel` | Dawnsteel Reel | 500,000 Gold Pieces, 150× Dawnsteel Bar | 1 | FlatMaxInterval:-1000 | Fishing Lv.70, Shop:Rune Reel |
 | `MelvorBase:MagicFishingPole` | Magic Fishing Pole | 150,000 Gold Pieces, 100× Magic Log | 1 | DoublingChance:0.02 | Fishing Lv.75, Shop:Yew Fishing Pole |
-| `MelvorBase:DragonFishingRod` | Dragon Fishing Rod | 6,000,000 Gold Pieces, 1000× Dragonite Bar | 1 |  | Fishing Lv.85, Shop:Dawnsteel Fishing Rod |
 | `MelvorBase:DragonReel` | Dragon Reel | 2,000,000 Gold Pieces, 350× Dragonite Bar | 1 | FlatMaxInterval:-1000 | Fishing Lv.85, Shop:Dawnsteel Reel |
 | `MelvorBase:FortifiedFishingLine` | Fortified Fishing Line | 2,000,000 Gold Pieces, 3000× Fortified String, 2500× Spectre Ectoplasm | 1 | IncreasedSpecialProductChance:0.1 | Fishing Lv.85, Shop:Bolstered Fishing Line |
 | `MelvorBase:HardOakFishingPole` | Hard Oak Fishing Pole | 500,000 Gold Pieces, 150× Hard Oak Log | 1 | DoublingChance:0.02 | Fishing Lv.85, Shop:Magic Fishing Pole |
@@ -515,45 +500,32 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:BlackDragonhide` | Black Dragonhide | 180 Gold Pieces | ∞ | Black Dragonhide |  |
-| `MelvorBase:BlueDragonhide` | Blue Dragonhide | 100 Gold Pieces | ∞ | Blue Dragonhide |  |
 | `MelvorBase:BucketofSand` | Bucket of Sand | 5 Gold Pieces | ∞ | Bucket of Sand |  |
 | `MelvorBase:BucketofWater` | Bucket of Water | 5 Gold Pieces | ∞ | Bucket of Water |  |
-| `MelvorBase:Cowhide` | Cowhide | 40 Gold Pieces | ∞ | Cowhide |  |
-| `MelvorBase:GreenDragonhide` | Green Dragonhide | 60 Gold Pieces | ∞ | Green Dragonhide |  |
-| `MelvorBase:RedDragonhide` | Red Dragonhide | 152 Gold Pieces | ∞ | Red Dragonhide |  |
 
 ## Mining Tools (`MiningTools`)
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:CopperPickaxe` | Copper Pickaxe | 2,000 Gold Pieces, 25× Copper Bar | 1 |  | Mining Lv.5 |
 | `MelvorBase:CopperPickaxeHead` | Copper Pickaxe Head | 1,000 Gold Pieces, 15× Copper Bar | 1 | PercentIncreaseRockBreakChance:0.25 | Mining Lv.5 |
 | `MelvorBase:WoodenPickaxeHandle` | Wooden Pickaxe Handle | 1,000 Gold Pieces, 25× Normal Log | 1 | DoublingChance:0.01 | Mining Lv.5 |
 | `MelvorBase:BasicPickaxeBinding` | Basic Pickaxe Binding | 5,000 Gold Pieces, 50× String | 1 | FlatOnHitItemChance:0.00025 | Mining Lv.10 |
-| `MelvorBase:IronPickaxe` | Iron Pickaxe | 15,000 Gold Pieces, 50× Iron Bar | 1 |  | Mining Lv.10, Shop:Copper Pickaxe |
 | `MelvorBase:IronPickaxeHead` | Iron Pickaxe Head | 5,000 Gold Pieces, 25× Iron Bar | 1 | PercentIncreaseRockBreakChance:0.25 | Mining Lv.10, Shop:Copper Pickaxe Head |
 | `MelvorBase:OakPickaxeHandle` | Oak Pickaxe Handle | 5,000 Gold Pieces, 35× Oak Log | 1 | DoublingChance:0.02 | Mining Lv.10, Shop:Wooden Pickaxe Handle |
-| `MelvorBase:SteelPickaxe` | Steel Pickaxe | 50,000 Gold Pieces, 100× Steel Bar | 1 |  | Mining Lv.25, Shop:Iron Pickaxe |
 | `MelvorBase:SteelPickaxeHead` | Steel Pickaxe Head | 15,000 Gold Pieces, 40× Steel Bar | 1 | PercentIncreaseRockBreakChance:0.25 | Mining Lv.25, Shop:Iron Pickaxe Head |
 | `MelvorBase:WillowPickaxeHandle` | Willow Pickaxe Handle | 15,000 Gold Pieces, 45× Willow Log | 1 | DoublingChance:0.02 | Mining Lv.25, Shop:Oak Pickaxe Handle |
 | `MelvorBase:WrappedPickaxeBinding` | Wrapped Pickaxe Binding | 15,000 Gold Pieces, 50× Rope | 1 | FlatOnHitItemChance:0.00025 | Mining Lv.25, Shop:Basic Pickaxe Binding |
-| `MelvorBase:MithrilPickaxe` | Mithril Pickaxe | 100,000 Gold Pieces, 150× Mithril Bar | 1 |  | Mining Lv.35, Shop:Steel Pickaxe |
 | `MelvorBase:MithrilPickaxeHead` | Mithril Pickaxe Head | 30,000 Gold Pieces, 50× Mithril Bar | 1 | PercentIncreaseRockBreakChance:0.25 | Mining Lv.35, Shop:Steel Pickaxe Head |
-| `MelvorBase:AdamantPickaxe` | Adamant Pickaxe | 250,000 Gold Pieces, 200× Adamantite Bar | 1 |  | Mining Lv.45, Shop:Mithril Pickaxe |
 | `MelvorBase:AdamantPickaxeHead` | Adamant Pickaxe Head | 75,000 Gold Pieces, 75× Adamantite Bar | 1 | PercentIncreaseRockBreakChance:0.5; PercentIncreaseRockBreakChance:0.25 | Mining Lv.45, Shop:Mithril Pickaxe Head |
 | `MelvorBase:LoopedPickaxeBinding` | Looped Pickaxe Binding | 30,000 Gold Pieces, 100× Spider Silk | 1 | FlatOnHitItemChance:0.00025 | Mining Lv.45, Shop:Wrapped Pickaxe Binding |
 | `MelvorBase:MaplePickaxeHandle` | Maple Pickaxe Handle | 30,000 Gold Pieces, 60× Maple Log | 1 | DoublingChance:0.02 | Mining Lv.45, Shop:Willow Pickaxe Handle |
 | `MelvorBase:IronsteelPickaxeHeadCoating` | Ironsteel Pickaxe Head Coating | 100,000 Gold Pieces, 100× Ironsteel Bar | 1 | PercentIncreaseRockBreakChance:0.1; PercentIncreaseRockBreakChance:0.1; PercentIncreaseRockBreakChance:0.1 | Mining Lv.50 |
-| `MelvorBase:RunePickaxe` | Rune Pickaxe | 500,000 Gold Pieces, 350× Runite Bar | 1 |  | Mining Lv.55, Shop:Adamant Pickaxe |
 | `MelvorBase:RunePickaxeHead` | Rune Pickaxe Head | 150,000 Gold Pieces, 125× Runite Bar | 1 | PercentIncreaseRockBreakChance:0.5 | Mining Lv.55, Shop:Adamant Pickaxe Head |
 | `MelvorBase:ReinforcedPickaxeBinding` | Reinforced Pickaxe Binding | 150,000 Gold Pieces, 100× Reinforced String, 50× Beeswax | 1 | FlatOnHitItemChance:0.00025 | Mining Lv.60, Shop:Looped Pickaxe Binding |
 | `MelvorBase:YewPickaxeHandle` | Yew Pickaxe Handle | 75,000 Gold Pieces, 80× Yew Log | 1 | DoublingChance:0.02 | Mining Lv.60, Shop:Maple Pickaxe Handle |
 | `MelvorBase:BolsteredPickaxeBinding` | Bolstered Pickaxe Binding | 500,000 Gold Pieces, 600× Reinforced String, 30× Cinder | 1 | FlatOnHitItemChance:0.0005 | Mining Lv.70, Shop:Reinforced Pickaxe Binding |
-| `MelvorBase:DawnsteelPickaxe` | Dawnsteel Pickaxe | 1,500,000 Gold Pieces, 650× Dawnsteel Bar | 1 |  | Mining Lv.70, Shop:Rune Pickaxe |
 | `MelvorBase:DawnsteelPickaxeHead` | Dawnsteel Pickaxe Head | 500,000 Gold Pieces, 150× Dawnsteel Bar | 1 | PercentIncreaseRockBreakChance:0.5; PercentIncreaseRockBreakChance:0.5 | Mining Lv.70, Shop:Rune Pickaxe Head |
 | `MelvorBase:MagicPickaxeHandle` | Magic Pickaxe Handle | 150,000 Gold Pieces, 100× Magic Log | 1 | DoublingChance:0.02 | Mining Lv.75, Shop:Yew Pickaxe Handle |
-| `MelvorBase:DragonPickaxe` | Dragon Pickaxe | 6,000,000 Gold Pieces, 1000× Dragonite Bar | 1 |  | Mining Lv.85, Shop:Dawnsteel Pickaxe |
 | `MelvorBase:DragonPickaxeHead` | Dragon Pickaxe Head | 2,000,000 Gold Pieces, 350× Dragonite Bar | 1 | PercentIncreaseRockBreakChance:0.5 | Mining Lv.85, Shop:Dawnsteel Pickaxe Head |
 | `MelvorBase:FortifiedPickaxeBinding` | Fortified Pickaxe Binding | 2,000,000 Gold Pieces, 3000× Fortified String, 2500× Spectre Ectoplasm | 1 | FlatOnHitItemChance:0.0005 | Mining Lv.85, Shop:Bolstered Pickaxe Binding |
 | `MelvorBase:HardOakPickaxeHandle` | Hard Oak Pickaxe Handle | 500,000 Gold Pieces, 150× Hard Oak Log | 1 | DoublingChance:0.02 | Mining Lv.85, Shop:Magic Pickaxe Handle |
@@ -584,7 +556,6 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:GrainStarterPack` | Grain Starter Pack | 1,000 Gold Pieces | ∞ | 5000× Grain |  |
 | `MelvorBase:MarigoldFlowerBundle` | Marigold Flower Bundle | Marigold Seed | ∞ | 2000× Marigold Flower | Ranching Lv.30 |
 | `MelvorBase:RosemaryFlowerBundle` | Rosemary Flower Bundle | Rosemary Seed | ∞ | 2000× Rosemary Flower | Ranching Lv.30 |
 | `MelvorBase:SunflowerBundle` | Sunflower Bundle | Sunflower Seed | ∞ | 2000× Sunflower | Ranching Lv.30 |
@@ -613,7 +584,6 @@
 | `MelvorBase:DrownedAbyssRemoval` | Drowned Abyss - Area Effect Removal | 1,600,000 Slayer Coins, 2× Drowned Orb | 1 | DisableAreaEffect:1 |  |
 | `MelvorBase:GemstonePinnaclesRemoval` | Gemstone Pinnacles - Area Effect Removal | 1,000,000 Slayer Coins, 3× Emerald Gemscale | 1 | DisableAreaEffect:1 |  |
 | `MelvorBase:KelsarinWastesRemoval` | Kelsarin Wastes - Area Effect Removal | 1,400,000 Slayer Coins, 4× Kelsarin Staff | 1 | DisableAreaEffect:1 |  |
-| `MelvorBase:MoonscarredCraterRemoval` | Moonscarred Crater - Area Effect Removal | 850,000 Slayer Coins, 18000× Resonating Scarstone | 1 | DisableAreaEffect:1 |  |
 | `MelvorBase:SeaofSandRemoval` | Sea of Sand - Area Effect Removal | 900,000 Slayer Coins, 2× Wurm Lure | 1 | DisableAreaEffect:1 |  |
 | `MelvorBase:SlimeForestRemoval` | Slime Forest - Area Effect Removal | 10,000 Slayer Coins, 8× Rainbow Slime | 1 | DisableAreaEffect:1 |  |
 | `MelvorBase:StingingNestRemoval` | Stinging Nest - Area Effect Removal | 60,000 Slayer Coins, 25× Royal Honey | 1 | DisableAreaEffect:1 |  |
@@ -709,33 +679,25 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
-| `MelvorBase:CopperAxe` | Copper Axe | 2,000 Gold Pieces, 25× Copper Bar | 1 |  | Woodcutting Lv.5 |
 | `MelvorBase:CopperAxeHead` | Copper Axe Head | 1,000 Gold Pieces, 15× Copper Bar | 1 | DoubleDamageChance:0.02 | Woodcutting Lv.5 |
 | `MelvorBase:WoodenAxeHandle` | Wooden Axe Handle | 1,000 Gold Pieces, 25× Normal Log | 1 | DoublingChance:0.01 | Woodcutting Lv.5 |
 | `MelvorBase:BasicAxeBinding` | Basic Axe Binding | 5,000 Gold Pieces, 50× String | 1 | FlatOnHitItemChance:0.00025 | Woodcutting Lv.10 |
-| `MelvorBase:IronAxe` | Iron Axe | 15,000 Gold Pieces, 50× Iron Bar | 1 |  | Woodcutting Lv.10, Shop:Copper Axe |
 | `MelvorBase:IronAxeHead` | Iron Axe Head | 5,000 Gold Pieces, 25× Iron Bar | 1 | DoubleDamageChance:0.03 | Woodcutting Lv.10, Shop:Copper Axe Head |
 | `MelvorBase:OakAxeHandle` | Oak Axe Handle | 5,000 Gold Pieces, 35× Oak Log | 1 | DoublingChance:0.02 | Woodcutting Lv.10, Shop:Wooden Axe Handle |
-| `MelvorBase:SteelAxe` | Steel Axe | 50,000 Gold Pieces, 100× Steel Bar | 1 |  | Woodcutting Lv.25, Shop:Iron Axe |
 | `MelvorBase:SteelAxeHead` | Steel Axe Head | 15,000 Gold Pieces, 40× Steel Bar | 1 | DoubleDamageChance:0.02 | Woodcutting Lv.25, Shop:Iron Axe Head |
 | `MelvorBase:WillowAxeHandle` | Willow Axe Handle | 15,000 Gold Pieces, 45× Willow Log | 1 | DoublingChance:0.02 | Woodcutting Lv.25, Shop:Oak Axe Handle |
 | `MelvorBase:WrappedAxeBinding` | Wrapped Axe Binding | 15,000 Gold Pieces, 50× Rope | 1 | FlatOnHitItemChance:0.00025 | Woodcutting Lv.25, Shop:Basic Axe Binding |
-| `MelvorBase:MithrilAxe` | Mithril Axe | 100,000 Gold Pieces, 150× Mithril Bar | 1 |  | Woodcutting Lv.35, Shop:Steel Axe |
 | `MelvorBase:MithrilAxeHead` | Mithril Axe Head | 30,000 Gold Pieces, 50× Mithril Bar | 1 | DoubleDamageChance:0.03 | Woodcutting Lv.35, Shop:Steel Axe Head |
-| `MelvorBase:AdamantAxe` | Adamant Axe | 250,000 Gold Pieces, 200× Adamantite Bar | 1 |  | Woodcutting Lv.45, Shop:Mithril Axe |
 | `MelvorBase:AdamantAxeHead` | Adamant Axe Head | 75,000 Gold Pieces, 75× Adamantite Bar | 1 | DoubleDamageChance:0.02 | Woodcutting Lv.45, Shop:Mithril Axe Head |
 | `MelvorBase:LoopedAxeBinding` | Looped Axe Binding | 30,000 Gold Pieces, 100× Spider Silk | 1 | FlatOnHitItemChance:0.0005 | Woodcutting Lv.45, Shop:Wrapped Axe Binding |
 | `MelvorBase:MapleAxeHandle` | Maple Axe Handle | 30,000 Gold Pieces, 60× Maple Log | 1 | DoublingChance:0.02 | Woodcutting Lv.45, Shop:Willow Axe Handle |
 | `MelvorBase:IronsteelAxeHeadCoating` | Ironsteel Axe Head Coating | 100,000 Gold Pieces, 100× Ironsteel Bar | 1 | FlatMaxHealth:-1; FlatMaxHealth:-1; FlatMaxHealth:-1 | Woodcutting Lv.50 |
-| `MelvorBase:RuneAxe` | Rune Axe | 500,000 Gold Pieces, 350× Runite Bar | 1 |  | Woodcutting Lv.55, Shop:Adamant Axe |
 | `MelvorBase:RuneAxeHead` | Rune Axe Head | 150,000 Gold Pieces, 125× Runite Bar | 1 | DoubleDamageChance:0.03 | Woodcutting Lv.55, Shop:Adamant Axe Head |
 | `MelvorBase:ReinforcedAxeBinding` | Reinforced Axe Binding | 150,000 Gold Pieces, 100× Reinforced String, 50× Beeswax | 1 | FlatOnHitItemChance:0.0005; InstantCutChance:0.015 | Woodcutting Lv.60, Shop:Looped Axe Binding |
 | `MelvorBase:YewAxeHandle` | Yew Axe Handle | 75,000 Gold Pieces, 80× Yew Log | 1 | DoublingChance:0.02 | Woodcutting Lv.60, Shop:Maple Axe Handle |
 | `MelvorBase:BolsteredAxeBinding` | Bolstered Axe Binding | 500,000 Gold Pieces, 600× Reinforced String, 30× Cinder | 1 | FlatOnHitItemChance:0.0005; InstantCutChance:0.015 | Woodcutting Lv.70, Shop:Reinforced Axe Binding |
-| `MelvorBase:DawnsteelAxe` | Dawnsteel Axe | 1,500,000 Gold Pieces, 650× Dawnsteel Bar | 1 |  | Woodcutting Lv.70, Shop:Rune Axe |
 | `MelvorBase:DawnsteelAxeHead` | Dawnsteel Axe Head | 500,000 Gold Pieces, 150× Dawnsteel Bar | 1 | DoubleDamageChance:0.02 | Woodcutting Lv.70, Shop:Rune Axe Head |
 | `MelvorBase:MagicAxeHandle` | Magic Axe Handle | 150,000 Gold Pieces, 100× Magic Log | 1 | DoublingChance:0.02 | Woodcutting Lv.75, Shop:Yew Axe Handle |
-| `MelvorBase:DragonAxe` | Dragon Axe | 6,000,000 Gold Pieces, 1000× Dragonite Bar | 1 |  | Woodcutting Lv.85, Shop:Dawnsteel Axe |
 | `MelvorBase:DragonAxeHead` | Dragon Axe Head | 2,000,000 Gold Pieces, 350× Dragonite Bar | 1 | DoubleDamageChance:0.03 | Woodcutting Lv.85, Shop:Dawnsteel Axe Head |
 | `MelvorBase:FortifiedAxeBinding` | Fortified Axe Binding | 2,000,000 Gold Pieces, 3000× Fortified String, 2500× Spectre Ectoplasm | 1 | FlatOnHitItemChance:0.001; FlatOnHitItemChance:0.0005; InstantCutChance:0.03 | Woodcutting Lv.85, Shop:Bolstered Axe Binding |
 | `MelvorBase:HardOakAxeHandle` | Hard Oak Axe Handle | 500,000 Gold Pieces, 150× Hard Oak Log | 1 | DoublingChance:0.02 | Woodcutting Lv.85, Shop:Magic Axe Handle |

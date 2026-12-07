@@ -1,4 +1,4 @@
-# Melvor Idle 2 MCP 连接器（V0.0.4-0118a）— Agent 交接与开发文档
+# Melvor Idle 2 MCP 连接器（V0.0.5-0118a）— Agent 交接与开发文档
 
 > 当前离线数据已同步至 **Melvor Idle 2 `v0.11.8-alpha`**（`SaveVersion 33`，提取自 `Melvor2.exe` PCK）。
 
@@ -14,21 +14,22 @@
 ## 架构总览
 
 ```
-Melvor2-MCP-V0.0.4-0118a/
+Melvor2-MCP-V0.0.5-0118a/
 ├── README.md                        对外使用与安装文档
-├── CHANGELOG.md                     版本日志 (V0.0.4-0118a)
+├── CHANGELOG.md                     版本日志 (V0.0.5-0118a)
 ├── Setup.ps1                        一键配置向导（.venv + 离线提取 + 桥接安装 + MCP JSON）
 ├── StartDashboard.ps1               独立可视化面板一键启动脚本（http://127.0.0.1:17818）
-├── melvor2_mcp/                     Python MCP 包 (FastMCP，共 28 个工具)
+├── melvor2_mcp/                     Python MCP 包 (FastMCP，共 31 个工具)
 │   ├── save_parser.py               二进制存档解析（支持 SaveVersion 32–33；含 Quests/MasteryGuild/Astrology/Statistics/Combat.Player/Shop/Equipment/Toolbelt/Food/Combat/Slayer/Pets/Bonfire/Techniques）
 │   ├── save_io.py                   存档定位 + SaveDecompress 调用（自动探测 ~/.dotnet）
-│   ├── plan_validator.py            离线 Plan 静态校验（含灵巧 Max Hit 死亡风险校验 + Hunting/Ranching 新 op 校验）+ 专精公会离线进度计算 + 知识库中英文检索
+│   ├── plan_validator.py            离线/实时上下文 Plan 静态校验（灵巧 Max Hit + 商店在售目录/前置链 + 占星等级 + DisplayRequirements）+ 专精公会离线进度计算 + 知识库中英文检索
+│   ├── triage.py                    失败累积守护与自动拉起 Agent 排查/修订计划引擎
 │   ├── dashboard.py                 独立可视化面板代理服务（http://127.0.0.1:17818，支持离线回退与专精展示）
-│   ├── server.py                    FastMCP 服务器（离线读 + 专精任务与占星查询 + 知识库 + Plan 调度 + 实时操控 + /health）
+│   ├── server.py                    FastMCP 服务器（离线读 + 专精/占星 + 知识库 + Plan 调度 + 故障自愈 + 实时操控 + /health）
 │   └── __main__.py
 ├── dashboard/
 │   └── index.html                   「羊皮手账 / 暗墨黄铜」双主题可视化调度面板（同步嵌入到桥接 DLL 的 GET /）
-├── bridge/                          游戏内 .NET 桥接（v2.4.0，纯反射 + System.Text.Json，net8.0 加载于游戏 .NET 10）
+├── bridge/                          游戏内 .NET 桥接（v2.5.0，纯反射 + System.Text.Json，net8.0 加载于游戏 .NET 10）
 │   ├── Melvor2BridgeHook.csproj
 │   ├── StartupHook.cs               Bootstrap 入口、HTTP :17817 路由、内嵌面板 GET /、RunOnMain 主线程封送
 │   ├── CompatibilityGuard.cs        EA 版本反射自检（含 MasteryGuild / Passive / Hunting）、熔断器、优雅退场与 melvor2_compat_report.json
@@ -67,7 +68,7 @@ Melvor2-MCP-V0.0.4-0118a/
 如需同步重新反编译 `GamesByMalcs.Melvor2.dll`：`extract_offline.py --decompile`（需安装 `ilspycmd`）。
 
 ### 3. 启动可视化调度手账网页
-- **内置模式（部署 `v2.4.0` 桥接后，游戏运行时免额外进程）**：浏览器直接打开 `http://127.0.0.1:17817/`。
+- **内置模式（部署 `v2.5.0` 桥接后，游戏运行时免额外进程）**：浏览器直接打开 `http://127.0.0.1:17817/`。
 - **独立代理模式（支持游戏关闭时的离线存档回退）**：`.\StartDashboard.ps1 -Port 17818 -Open`
 
 ## EA 更新兼容性保护与故障排查（`CompatibilityGuard`）
@@ -87,3 +88,7 @@ Melvor2-MCP-V0.0.4-0118a/
   - `pause_on_manual_override: true`（默认）：若玩家在游戏里手动切换了其他技能/配方，调度器自动暂停而非和玩家抢操作；
   - `safety: { min_food_qty, stop_on_low_food: true }`：战斗/偷窃食物低于阈值时自动停战并暂停计划；
   - **灵巧死亡风险保护 & 主动智能自动进食（Proactive Auto-Eat）**：启动灵巧赛道前校验实时 Max Hit 并预补血，订阅 `Combat.Player.GlobalHealth.SelfCurrentChanged` 扣血当帧即时 `ManualEat()`，缺粮或补血失败立即安全停步暂停。
+- **编排铁律（降低首次 Plan 失败率，详见 `knowledge/planning.md`）**：
+  - **多步工匠（`Steps > 1`）与多血量伐木（`BaseMaxHealth > 1`）禁用 `action_count` 计成品/破墙**：每次子步/挥斧均计数，改用 `quest_step_done` / `item_qty` / `item_gained` / `until_exhausted`；
+  - **`quest_step_done.step` 必须为字符串**（`"0"`、`"1"`、`"2"`），且任务制造/采集目标只计活跃期增量（仓库旧存货不算）；
+  - **前置备料/冲级步慎在 `until_mode: "any"` 下加过短 `duration_seconds`/`action_count`**，避免提前截断导致下游 `shop_buy`/`astrology_unlock_node` 失败；占星解锁前核实 `unlockable_*_nodes` 技能等级要求。

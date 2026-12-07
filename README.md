@@ -6,8 +6,8 @@
 
 > **给 Melvor Idle 2 装上 AI 自主大脑** — 完整 MCP（Model Context Protocol）连接器、全离线知识库提取引擎、内置自主计划队列调度器与「羊皮手账 / 暗墨黄铜」双主题可视化监控面板。
 >
-> **Release Version**: `V0.0.4-0118a` · **[前往 Releases 下载压缩包](../../releases/tag/V0.0.4-0118a)**
-> - **MCP 插件版本**：`V0.0.4`（共 28 个 MCP 工具 · 内置游戏桥接 `v2.4.0`）
+> **Release Version**: `V0.0.5-0118a` · **[前往 Releases 下载压缩包](../../releases/tag/V0.0.5-0118a)**
+> - **MCP 插件版本**：`V0.0.5`（共 31 个 MCP 工具 · 内置游戏桥接 `v2.5.0`）
 > - **适配游戏版本**：`Melvor Idle 2 v0.11.8-alpha`（代号 `0118a`，Godot 4.7.2 + .NET 10 / `SaveVersion 33`，Steam Early Access Windows x64）
 
 ---
@@ -55,7 +55,7 @@
 - 预编译的桥接 DLL 与存档解压器已随包附带，**普通玩家无需安装 .NET SDK 或 MinGW GCC**。
 
 ### 第一步：解压并运行一键配置脚本
-将压缩包解压到任意目录（例如 `D:\Tools\Melvor2-MCP-V0.0.4-0118a`），**先关闭游戏**，在该目录打开 PowerShell 运行：
+将压缩包解压到任意目录（例如 `D:\Tools\Melvor2-MCP-V0.0.5-0118a`），**先关闭游戏**，在该目录打开 PowerShell 运行：
 
 ```powershell
 .\Setup.ps1
@@ -83,9 +83,9 @@
 {
   "mcpServers": {
     "melvor-idle-2": {
-      "command": "D:\\Tools\\Melvor2-MCP-V0.0.4-0118a\\.venv\\Scripts\\python.exe",
+      "command": "D:\\Tools\\Melvor2-MCP-V0.0.5-0118a\\.venv\\Scripts\\python.exe",
       "args": ["-m", "melvor2_mcp"],
-      "cwd": "D:\\Tools\\Melvor2-MCP-V0.0.4-0118a",
+      "cwd": "D:\\Tools\\Melvor2-MCP-V0.0.5-0118a",
       "env": {
         "MELVOR2_BRIDGE_PORT": "17817"
       }
@@ -114,10 +114,10 @@
 
 ---
 
-## 提供的 MCP 工具一览（28 个）
+## 提供的 MCP 工具一览（31 个）
 
 - **离线读取（游戏关闭亦可用）**：`get_game_state`、`get_skills`、`get_bank_items`、`get_currencies`、`get_active_actions`、`get_quests`、`get_mastery_tasks`、`get_astrology`、`get_equipment_and_setup`、`list_saves`
-- **自主计划队列**：`validate_plan`、`set_action_plan`、`get_plan_status`、`control_plan`
+- **自主计划队列与故障自愈**：`validate_plan`、`set_action_plan`、`get_plan_status`、`control_plan`、`get_failure_recovery_status`、`configure_failure_recovery`、`trigger_agent_triage`
 - **实时桥接与操控**：`get_bridge_health`、`get_live_state`、`get_live_bank`、`get_live_quests`、`get_live_combat`、`get_live_shop`、`get_live_passive`、`list_available_actions`、`execute_game_op`、`start_action`、`stop_action`
 - **知识库检索**：`browse_knowledge`、`search_knowledge`、`get_quest_guide`
 
@@ -126,5 +126,5 @@
 ## 卸载与免责声明
 
 - **无痕卸载**：关闭游戏后运行 `.\bridge\UninstallBridge.ps1`（或在 Steam 中对 Melvor Idle 2 执行「验证游戏文件的完整性」），即可完全恢复原始 `hostfxr.dll` 并移除桥接文件。
-- **兼容性提示**：Melvor Idle 2 处于 Early Access 快速迭代期，本发布包版本 `V0.0.4-0118a` 针对游戏 `v0.11.8-alpha` 验证通过。游戏大版本更新后，如面板顶部「EA 兼容诊断」提示降级，请查看 `%APPDATA%\Games By Malcs\Melvor Idle 2\logs\melvor2_compat_report.json` 并关注插件后续适配版本。
+- **兼容性提示**：Melvor Idle 2 处于 Early Access 快速迭代期，本发布包版本 `V0.0.5-0118a` 针对游戏 `v0.11.8-alpha` 验证通过。游戏大版本更新后，如面板顶部「EA 兼容诊断」提示降级，请查看 `%APPDATA%\Games By Malcs\Melvor Idle 2\logs\melvor2_compat_report.json` 并关注插件后续适配版本。
 - 本工具仅供单机学习研究与个人辅助体验使用，不附带任何游戏受版权保护的原始资源文件（`MelvorBase.json` 与语言包由脚本从玩家本机合法拥有的 `Melvor2.exe` 本地提取）。

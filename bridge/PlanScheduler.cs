@@ -56,6 +56,9 @@ namespace Melvor2Bridge
         private static int _inHealthHandler;
 
         internal static string PlanFilePath => Path.Combine(Bridge.DataFolder, "melvor2_plan.json");
+        internal static string FailureReportFilePath => Path.Combine(Bridge.DataFolder, "melvor2_failure_report.json");
+        internal static string TriageConfigFilePath => Path.Combine(Bridge.DataFolder, "melvor2_triage_config.json");
+        internal static string TriageStateFilePath => Path.Combine(Bridge.DataFolder, "melvor2_triage_state.json");
 
         public static void StartBackgroundLoop()
         {
@@ -263,6 +266,10 @@ namespace Melvor2Bridge
                     CreatedAtUtc = DateTime.UtcNow.ToString("o"),
                     UpdatedAtUtc = DateTime.UtcNow.ToString("o"),
                     StatusReason = incoming.AutoStart ? "started" : "loaded_paused",
+                    TotalFailures = 0,
+                    ConsecutiveFailures = 0,
+                    TriageRequested = false,
+                    TriageRequestedAtUtc = null,
                     History = new List<StepHistoryEntry>()
                 };
                 ResetStepRuntime();
@@ -326,6 +333,8 @@ namespace Melvor2Bridge
                 {
                     _state.Status = "running";
                     _state.StatusReason = "resumed";
+                    _state.ConsecutiveFailures = 0;
+                    _state.TriageRequested = false;
                     _state.UpdatedAtUtc = DateTime.UtcNow.ToString("o");
                     // Re-sync expected entity if step was already dispatched, or re-dispatch cleanly
                     _stepDispatched = false;
@@ -514,6 +523,7 @@ namespace Melvor2Bridge
             if (!preFlight.ok)
             {
                 Bridge.Log($"Step [{_state.CurrentIndex}] blocked by pre-flight safety: {preFlight.error}");
+                bool escalate = false;
                 lock (LockObj)
                 {
                     string onErr = (step.OnError ?? "abort").ToLowerInvariant();
@@ -522,15 +532,26 @@ namespace Melvor2Bridge
                     {
                         _state.CurrentIndex++;
                         ResetStepRuntime();
+                        escalate = ApplyFailureThresholdLocked(_state.Plan, out _);
                     }
                     else
                     {
                         _state.Status = "paused";
                         _state.StatusReason = "safety:" + preFlight.error;
                         ResetStepRuntime();
+                        var pol = _state.Plan?.FailurePolicy ?? new FailurePolicy();
+                        if (pol.AutoTriage)
+                        {
+                            _state.TriageRequested = true;
+                            _state.TriageRequestedAtUtc = DateTime.UtcNow.ToString("o");
+                            _state.LastFailureReportPath = FailureReportFilePath;
+                            escalate = true;
+                        }
                     }
                     PersistStateLocked();
                 }
+                if (escalate)
+                    PublishFailureReportAndMaybeLaunchTriage(game);
                 return;
             }
 
@@ -546,7 +567,21 @@ namespace Melvor2Bridge
                 _activeCourseMaxHit = courseMaxHit;
             }
 
-            var res = GameOperations.ExecuteOp(step.Op, paramEl);
+            Dictionary<string, object> res;
+            try
+            {
+                res = GameOperations.ExecuteOp(step.Op, paramEl);
+            }
+            catch (Exception ex)
+            {
+                var inner = ex is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : ex;
+                res = new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["error_code"] = inner.GetType().Name,
+                    ["error"] = $"{step.Op} exception ({inner.GetType().Name}): {inner.Message}"
+                };
+            }
             bool ok = res.TryGetValue("ok", out var okObj) && okObj is bool b && b;
             string err = res.TryGetValue("error", out var errObj) ? errObj?.ToString() : null;
 
@@ -567,26 +602,45 @@ namespace Melvor2Bridge
                     _proactiveEatEnabled = false;
                     string onErr = (step.OnError ?? "abort").ToLowerInvariant();
                     RecordHistoryLocked("failed", err ?? "operation returned ok=false");
+                    bool escalate = false;
+                    bool stopOnEscalate = false;
                     if (onErr == "skip")
                     {
                         Bridge.Log($"Step [{_state.CurrentIndex}] failed ({err}), skipping as configured");
                         _state.CurrentIndex++;
                         ResetStepRuntime();
+                        escalate = ApplyFailureThresholdLocked(_state.Plan, out stopOnEscalate);
                     }
                     else
                     {
                         Bridge.Log($"Step [{_state.CurrentIndex}] failed ({err}), aborting plan");
                         _state.Status = "failed";
                         _state.StatusReason = $"step {_state.CurrentIndex} failed: {err ?? "ok=false"}";
+                        var pol = _state.Plan?.FailurePolicy ?? new FailurePolicy();
+                        if (pol.AutoTriage)
+                        {
+                            _state.TriageRequested = true;
+                            _state.TriageRequestedAtUtc = DateTime.UtcNow.ToString("o");
+                            _state.LastFailureReportPath = FailureReportFilePath;
+                            escalate = true;
+                        }
                     }
                     PersistStateLocked();
+                    if (stopOnEscalate)
+                    {
+                        using var empty = JsonDocument.Parse("{}");
+                        GameOperations.ExecuteOp("stop_action", empty.RootElement);
+                    }
+                    if (escalate)
+                        PublishFailureReportAndMaybeLaunchTriage(game);
                     return;
                 }
 
                 if (!isContinuous)
                 {
                     // Instant one-shot operation — done immediately!
-                    RecordHistoryLocked("done", "instant_op_succeeded");
+                    bool already = res.TryGetValue("already_purchased", out var apObj) && apObj is bool apB && apB;
+                    RecordHistoryLocked("done", already ? "already_purchased_skipped" : "instant_op_succeeded");
                     _state.CurrentIndex++;
                     ResetStepRuntime();
                     if (_state.CurrentIndex >= _state.Plan.Steps.Count)
@@ -882,11 +936,35 @@ namespace Melvor2Bridge
             return (false, null, null);
         }
 
+        private static bool StepsShareContinuousAction(PlanStep cur, PlanStep next)
+        {
+            if (cur == null || next == null) return false;
+            if (!string.Equals(cur.Op, next.Op, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!string.Equals(cur.Op, "start_action", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!cur.Params.HasValue || !next.Params.HasValue) return false;
+            try
+            {
+                string e1 = cur.Params.Value.TryGetProperty("entity", out var pe1) ? Bridge.NormalizeId(pe1.GetString()) : null;
+                string e2 = next.Params.Value.TryGetProperty("entity", out var pe2) ? Bridge.NormalizeId(pe2.GetString()) : null;
+                string r1 = cur.Params.Value.TryGetProperty("recipe", out var pr1) ? Bridge.NormalizeId(pr1.GetString()) : null;
+                string r2 = next.Params.Value.TryGetProperty("recipe", out var pr2) ? Bridge.NormalizeId(pr2.GetString()) : null;
+                return !string.IsNullOrEmpty(e1) && string.Equals(e1, e2, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(r1 ?? "", r2 ?? "", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
         private static void AdvanceStep(string reason)
         {
             Bridge.Log($"PlanScheduler step [{_state.CurrentIndex}] completed ({reason})");
+            string entityToStop = null;
+            bool stopAllOnComplete = false;
             lock (LockObj)
             {
+                var finishedStep = (_state.Plan?.Steps != null && _state.CurrentIndex < _state.Plan.Steps.Count)
+                    ? _state.Plan.Steps[_state.CurrentIndex]
+                    : null;
+                var prevExpectedEntity = _expectedEntity;
                 RecordHistoryLocked("done", reason);
                 _state.CurrentIndex++;
                 ResetStepRuntime();
@@ -895,12 +973,32 @@ namespace Melvor2Bridge
                     _state.Status = "completed";
                     _state.StatusReason = "all_steps_finished";
                     if (_state.Plan.StopOnComplete)
+                        stopAllOnComplete = true;
+                }
+                else if (finishedStep != null && string.Equals(finishedStep.Op, "start_action", StringComparison.OrdinalIgnoreCase))
+                {
+                    var nextStep = _state.Plan?.Steps != null && _state.CurrentIndex < _state.Plan.Steps.Count
+                        ? _state.Plan.Steps[_state.CurrentIndex]
+                        : null;
+                    // Stop finite completed Artisan/skill action unless the next step continues the exact same entity+recipe
+                    if (!StepsShareContinuousAction(finishedStep, nextStep)
+                        && (nextStep == null || !string.Equals(nextStep.Op, "wait", StringComparison.OrdinalIgnoreCase)))
                     {
-                        using var empty = JsonDocument.Parse("{}");
-                        GameOperations.ExecuteOp("stop_action", empty.RootElement);
+                        entityToStop = prevExpectedEntity;
                     }
                 }
                 PersistStateLocked();
+            }
+
+            if (stopAllOnComplete)
+            {
+                using var empty = JsonDocument.Parse("{}");
+                GameOperations.ExecuteOp("stop_action", empty.RootElement);
+            }
+            else if (!string.IsNullOrWhiteSpace(entityToStop))
+            {
+                using var entDoc = JsonDocument.Parse(Bridge.Serialize(new { entity = entityToStop }));
+                GameOperations.ExecuteOp("stop_action", entDoc.RootElement);
             }
         }
 
@@ -1225,6 +1323,159 @@ namespace Melvor2Bridge
                 KillCount = _stepKillCount,
                 DungeonCount = _stepDungeonCount
             });
+
+            if (outcome == "done")
+            {
+                _state.ConsecutiveFailures = 0;
+            }
+            else if (outcome == "failed" || outcome == "safety_blocked" || outcome == "safety_stopped")
+            {
+                _state.TotalFailures++;
+                _state.ConsecutiveFailures++;
+            }
+        }
+
+        private static bool ApplyFailureThresholdLocked(PlanDefinition plan, out bool shouldStopAction)
+        {
+            shouldStopAction = false;
+            var pol = plan?.FailurePolicy ?? new FailurePolicy();
+            bool consecHit = pol.MaxConsecutiveFailures > 0 && _state.ConsecutiveFailures >= pol.MaxConsecutiveFailures;
+            bool totalHit = pol.MaxTotalFailures > 0 && _state.TotalFailures >= pol.MaxTotalFailures;
+            if (!consecHit && !totalHit) return false;
+
+            if (pol.PauseOnThreshold && _state.Status == "running")
+            {
+                _state.Status = "paused";
+                _state.StatusReason = $"failure_threshold_reached (consec={_state.ConsecutiveFailures}, total={_state.TotalFailures})";
+                ResetStepRuntime();
+                shouldStopAction = true;
+            }
+            if (pol.AutoTriage)
+            {
+                _state.TriageRequested = true;
+                _state.TriageRequestedAtUtc = DateTime.UtcNow.ToString("o");
+                _state.LastFailureReportPath = FailureReportFilePath;
+            }
+            Bridge.Log($"PlanScheduler failure escalation triggered: consec={_state.ConsecutiveFailures}, total={_state.TotalFailures}");
+            return pol.AutoTriage;
+        }
+
+        private static void PublishFailureReportAndMaybeLaunchTriage(object game)
+        {
+            try
+            {
+                Dictionary<string, object> report;
+                lock (LockObj)
+                {
+                    var failed = new List<StepHistoryEntry>();
+                    foreach (var h in _state.History)
+                    {
+                        if (h.Outcome == "failed" || h.Outcome == "safety_blocked" || h.Outcome == "safety_stopped")
+                            failed.Add(h);
+                    }
+                    if (failed.Count > 30)
+                        failed = failed.GetRange(failed.Count - 30, 30);
+
+                    var remaining = new List<object>();
+                    if (_state.Plan?.Steps != null)
+                    {
+                        int lim = Math.Min(_state.Plan.Steps.Count, _state.CurrentIndex + 15);
+                        for (int i = _state.CurrentIndex; i < lim; i++)
+                        {
+                            var s = _state.Plan.Steps[i];
+                            remaining.Add(new { index = i, op = s.Op, label = s.Label, @params = s.Params, until = s.Until });
+                        }
+                    }
+
+                    string[] logTail = Array.Empty<string>();
+                    try
+                    {
+                        var logPath = Path.Combine(Bridge.DataFolder, "logs", "melvor2_bridge.log");
+                        if (File.Exists(logPath))
+                        {
+                            var lines = File.ReadAllLines(logPath);
+                            int skip = Math.Max(0, lines.Length - 40);
+                            logTail = new string[lines.Length - skip];
+                            Array.Copy(lines, skip, logTail, 0, logTail.Length);
+                        }
+                    }
+                    catch { }
+
+                    report = new Dictionary<string, object>
+                    {
+                        ["report_id"] = $"{_state.CreatedAtUtc}:{_state.TotalFailures}",
+                        ["generated_at_utc"] = DateTime.UtcNow.ToString("o"),
+                        ["plan_name"] = _state.Plan?.Name,
+                        ["plan_created_at_utc"] = _state.CreatedAtUtc,
+                        ["status"] = _state.Status,
+                        ["status_reason"] = _state.StatusReason,
+                        ["current_index"] = _state.CurrentIndex,
+                        ["total_steps"] = _state.Plan?.Steps?.Count ?? 0,
+                        ["consecutive_failures"] = _state.ConsecutiveFailures,
+                        ["total_failures"] = _state.TotalFailures,
+                        ["failed_steps"] = failed,
+                        ["remaining_steps_preview"] = remaining,
+                        ["bridge_log_tail"] = logTail
+                    };
+                }
+
+                Directory.CreateDirectory(Bridge.DataFolder);
+                var tmp = FailureReportFilePath + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+                File.Move(tmp, FailureReportFilePath, overwrite: true);
+
+                MaybeSpawnExternalTriage();
+            }
+            catch (Exception ex)
+            {
+                Bridge.Log("PublishFailureReport warning: " + ex.Message);
+            }
+        }
+
+        private static void MaybeSpawnExternalTriage()
+        {
+            try
+            {
+                if (!File.Exists(TriageConfigFilePath)) return;
+                using var cfgDoc = JsonDocument.Parse(File.ReadAllText(TriageConfigFilePath));
+                var cfg = cfgDoc.RootElement;
+                if (cfg.TryGetProperty("enabled", out var en) && en.ValueKind == JsonValueKind.False) return;
+                if (cfg.TryGetProperty("bridge_auto_spawn", out var bas) && bas.ValueKind == JsonValueKind.False) return;
+
+                // If a live MCP server watchdog is actively polling (heartbeat <= 30s), let it spawn the agent
+                if (File.Exists(TriageStateFilePath))
+                {
+                    using var stDoc = JsonDocument.Parse(File.ReadAllText(TriageStateFilePath));
+                    if (stDoc.RootElement.TryGetProperty("watchdog_heartbeat_utc", out var hb) && hb.ValueKind == JsonValueKind.String
+                        && DateTime.TryParse(hb.GetString(), out var hbDt))
+                    {
+                        if ((DateTime.UtcNow - hbDt.ToUniversalTime()).TotalSeconds <= 35)
+                        {
+                            Bridge.Log("MCP watchdog heartbeat active; deferring agent triage launch to MCP server.");
+                            return;
+                        }
+                    }
+                }
+
+                string pyExe = cfg.TryGetProperty("python_exe", out var pe) ? pe.GetString() : null;
+                string wsDir = cfg.TryGetProperty("workspace_dir", out var wd) ? wd.GetString() : null;
+                if (string.IsNullOrWhiteSpace(pyExe) || !File.Exists(pyExe)) return;
+
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = pyExe,
+                    Arguments = $"-m melvor2_mcp.triage --once --report \"{FailureReportFilePath}\"",
+                    WorkingDirectory = (!string.IsNullOrWhiteSpace(wsDir) && Directory.Exists(wsDir)) ? wsDir : Bridge.DataFolder,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                System.Diagnostics.Process.Start(psi);
+                Bridge.Log("Bridge spawned fallback melvor2_mcp.triage --once (MCP watchdog offline).");
+            }
+            catch (Exception ex)
+            {
+                Bridge.Log("MaybeSpawnExternalTriage warning: " + ex.Message);
+            }
         }
 
         private static void PersistStateLocked()
@@ -1292,7 +1543,18 @@ namespace Melvor2Bridge
         [JsonPropertyName("auto_start")] public bool AutoStart { get; set; } = true;
         [JsonPropertyName("pause_on_manual_override")] public bool PauseOnManualOverride { get; set; } = true;
         [JsonPropertyName("stop_on_complete")] public bool StopOnComplete { get; set; } = false;
+        [JsonPropertyName("failure_policy")] public FailurePolicy FailurePolicy { get; set; }
         [JsonPropertyName("steps")] public List<PlanStep> Steps { get; set; } = new List<PlanStep>();
+    }
+
+    internal sealed class FailurePolicy
+    {
+        [JsonPropertyName("max_consecutive_failures")] public int MaxConsecutiveFailures { get; set; } = 5;
+        [JsonPropertyName("max_total_failures")] public int MaxTotalFailures { get; set; } = 10;
+        [JsonPropertyName("pause_on_threshold")] public bool PauseOnThreshold { get; set; } = true;
+        [JsonPropertyName("auto_triage")] public bool AutoTriage { get; set; } = true;
+        [JsonPropertyName("cooldown_seconds")] public int CooldownSeconds { get; set; } = 300;
+        [JsonPropertyName("max_auto_revisions")] public int MaxAutoRevisions { get; set; } = 3;
     }
 
     internal sealed class PlanStep
@@ -1407,6 +1669,11 @@ namespace Melvor2Bridge
         [JsonPropertyName("created_at_utc")] public string CreatedAtUtc { get; set; }
         [JsonPropertyName("updated_at_utc")] public string UpdatedAtUtc { get; set; }
         [JsonPropertyName("current_step_progress")] public StepProgress CurrentStepProgress { get; set; }
+        [JsonPropertyName("total_failures")] public int TotalFailures { get; set; }
+        [JsonPropertyName("consecutive_failures")] public int ConsecutiveFailures { get; set; }
+        [JsonPropertyName("triage_requested")] public bool TriageRequested { get; set; }
+        [JsonPropertyName("triage_requested_at_utc")] public string TriageRequestedAtUtc { get; set; }
+        [JsonPropertyName("last_failure_report_path")] public string LastFailureReportPath { get; set; }
         [JsonPropertyName("history")] public List<StepHistoryEntry> History { get; set; } = new List<StepHistoryEntry>();
         [JsonPropertyName("plan")] public PlanDefinition Plan { get; set; }
     }

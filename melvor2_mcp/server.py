@@ -39,6 +39,12 @@ from .plan_validator import (
 )
 from .save_io import active_save, find_save_files, load_save
 from .save_parser import ParsedSave
+from .triage import (
+    check_and_run_triage,
+    get_recovery_status,
+    save_triage_config,
+    start_watchdog_in_background,
+)
 
 mcp = FastMCP("melvor-idle-2")
 
@@ -514,18 +520,89 @@ def _current_hp_and_ae() -> tuple[int | None, float]:
     return max_hp, ae_thresh
 
 
+def _current_player_context() -> dict[str, Any] | None:
+    """Best-effort snapshot of skills, shop purchases, bank, and currencies
+    for shop readiness & cost checks during plan validation."""
+    ctx: dict[str, Any] = {
+        "skills": {},
+        "shop_purchased": {},
+        "bank": {},
+        "currencies": {},
+        "astrology": {},
+    }
+    got_any = False
+    try:
+        save, _, _ = _get_save()
+        ctx["skills"] = {s["id"]: int(s.get("level") or 1) for s in save.skills()}
+        ctx["shop_purchased"] = dict(save.shop_purchases())
+        ctx["bank"] = {it["item"]: int(it.get("quantity") or 0) for it in save.bank_items()}
+        ctx["currencies"] = dict(save.currencies())
+        astro_off = compute_offline_astrology(save)
+        ctx["astrology"] = {c["id"]: c for c in astro_off.get("constellations") or [] if c.get("id")}
+        got_any = True
+    except Exception:
+        pass
+    if _bridge_available():
+        try:
+            st = json.loads(_bridge_call("/state"))
+            if isinstance(st.get("currencies"), dict):
+                ctx["currencies"] = {k: int(v) for k, v in st["currencies"].items() if v is not None}
+            if isinstance(st.get("skills"), dict):
+                for sid, sdata in st["skills"].items():
+                    if isinstance(sdata, dict) and sdata.get("level") is not None:
+                        ctx["skills"][sid] = int(sdata["level"])
+            got_any = True
+        except Exception:
+            pass
+        try:
+            bk = json.loads(_bridge_call("/bank"))
+            if isinstance(bk.get("items"), list):
+                ctx["bank"] = {
+                    (it.get("item") or it.get("id")): int(it.get("quantity") or 0)
+                    for it in bk["items"]
+                    if (it.get("item") or it.get("id"))
+                }
+        except Exception:
+            pass
+        try:
+            sh = json.loads(_bridge_call("/shop"))
+            if isinstance(sh.get("purchases"), list):
+                ctx["shop_purchased"] = {
+                    p["id"]: int(p.get("purchased") or 0)
+                    for p in sh["purchases"]
+                    if p.get("id") and int(p.get("purchased") or 0) > 0
+                }
+        except Exception:
+            pass
+        try:
+            ast = json.loads(_bridge_call("/astrology"))
+            if isinstance(ast.get("constellations"), list):
+                for c in ast["constellations"]:
+                    if c.get("id"):
+                        ctx["astrology"][c["id"]] = c
+        except Exception:
+            pass
+    return ctx if got_any else None
+
+
 @mcp.tool()
 def validate_plan(plan: dict | str) -> str:
-    """Statically validate an Action Plan (JSON object or string) offline against
-    MelvorBase.json (checks op names, required parameters, valid item/recipe/
-    quest/shop/enemy/area/dungeon/astrology IDs, and death-risk safety guards on
-    combat, thieving, and agility against your Max HP & Auto-Eat threshold)."""
+    """Statically validate an Action Plan (JSON object or string) against
+    MelvorBase.json + current save/live state (checks op names, required
+    parameters, active ShopPurchase catalog vs deprecated IDs, prerequisite chains,
+    level & cost readiness, and death-risk safety guards on combat/thieving/agility)."""
     try:
         plan_obj = _parse_plan_arg(plan)
     except Exception as e:
         return json.dumps({"valid": False, "errors": [f"invalid JSON: {e}"]})
     max_hp, ae_thresh = _current_hp_and_ae()
-    res = validate_plan_dict(plan_obj, player_max_hp=max_hp, auto_eat_threshold=ae_thresh)
+    ctx = _current_player_context()
+    res = validate_plan_dict(
+        plan_obj,
+        player_max_hp=max_hp,
+        auto_eat_threshold=ae_thresh,
+        player_context=ctx,
+    )
     if max_hp is not None:
         res["player_safety_context"] = {
             "max_hp": max_hp,
@@ -547,6 +624,14 @@ def set_action_plan(plan: dict | str, validate_first: bool = True) -> str:
     status='pending_start' so it starts automatically as soon as you open the
     game and load your save.
 
+    Important `until` rules:
+    - Never use `action_count` to count finished items/cuts on multi-step Artisan
+      recipes (Steps > 1) or multi-HP Woodcutting targets (BaseMaxHealth > 1);
+      use `quest_step_done`, `item_qty`, `item_gained`, or `until_exhausted`.
+    - `quest_step_done.step` MUST be a string ("0", "1", "2"), not an integer.
+    - Avoid pairing short `duration_seconds`/`action_count` with `until_mode="any"`
+      on prerequisite gather/level steps needed by downstream `shop_buy`/`astrology_unlock_node`.
+
     Example plan:
     {
       "name": "Mine silver then smelt bars and submit MQ6",
@@ -555,10 +640,10 @@ def set_action_plan(plan: dict | str, validate_first: bool = True) -> str:
         {"label": "Harvest farm", "op": "farming_harvest_all"},
         {"label": "Mine 200 Silver Ore", "op": "start_action",
          "params": {"entity": "MelvorBase:Mining", "recipe": "MelvorBase:SilverOre"},
-         "until": {"item_qty": {"item": "MelvorBase:SilverOre", "gte": 200}, "duration_seconds": 3600}},
+         "until": {"item_qty": {"item": "MelvorBase:SilverOre", "gte": 200}}},
         {"label": "Smelt 100 Silver Bars", "op": "start_action",
          "params": {"entity": "MelvorBase:Smithing", "recipe": "MelvorBase:SilverBar"},
-         "until": {"action_count": 100, "until_exhausted": true}},
+         "until": {"item_gained": {"item": "MelvorBase:SilverBar", "amount": 100}, "until_exhausted": true}},
         {"label": "Submit MQ6 Step 0", "op": "quest_submit", "params": {"quest": "MelvorBase:MQ6"}}
       ]
     }"""
@@ -568,7 +653,13 @@ def set_action_plan(plan: dict | str, validate_first: bool = True) -> str:
         return json.dumps({"ok": False, "error": f"invalid JSON: {e}"})
 
     max_hp, ae_thresh = _current_hp_and_ae()
-    validation = validate_plan_dict(plan_obj, player_max_hp=max_hp, auto_eat_threshold=ae_thresh)
+    ctx = _current_player_context()
+    validation = validate_plan_dict(
+        plan_obj,
+        player_max_hp=max_hp,
+        auto_eat_threshold=ae_thresh,
+        player_context=ctx,
+    )
     if validate_first and not validation["valid"]:
         return json.dumps(
             {"ok": False, "error": "plan validation failed", "validation": validation},
@@ -718,16 +809,66 @@ def get_live_combat() -> str:
 @mcp.tool()
 def get_live_shop(category: str | None = None, available_only: bool = False) -> str:
     """Get live shop status (purchased counts, buy limits, requirements_met,
-    can_afford). Filter by category substring or available_only=True."""
-    if not _bridge_available():
-        return json.dumps({"error": "Bridge not reachable."})
-    params = []
-    if category:
-        params.append(f"category={urllib.parse.quote(category)}")
-    if available_only:
-        params.append("available=true")
-    qs = ("?" + "&".join(params)) if params else ""
-    return _bridge_call("/shop" + qs)
+    can_afford, max_affordable, costs & unmet_requirements). Falls back to
+    offline save + shop_index.json summary when bridge is offline."""
+    if _bridge_available():
+        params = []
+        if category:
+            params.append(f"category={urllib.parse.quote(category)}")
+        if available_only:
+            params.append("available=true")
+        qs = ("?" + "&".join(params)) if params else ""
+        return _bridge_call("/shop" + qs)
+
+    from .plan_validator import load_shop_index
+
+    save, _, _ = _get_save()
+    bought_map = save.shop_purchases()
+    skills = {s["id"]: int(s.get("level") or 1) for s in save.skills()}
+    bank = {it["item"]: int(it.get("quantity") or 0) for it in save.bank_items()}
+    curs = save.currencies()
+    shop_idx = load_shop_index()
+    out = []
+    for sid, sp in (shop_idx.get("purchases") or {}).items():
+        if not sp.get("active", True):
+            continue
+        subcat = sp.get("subcategory") or ""
+        if category and category.lower() not in subcat.lower() and category.lower() not in sid.lower():
+            continue
+        bought = int(bought_map.get(sid, 0))
+        limit = int(sp.get("buy_limit") or 0)
+        maxed = limit > 0 and bought >= limit
+        reqs_met = True
+        unmet = []
+        for rl in sp.get("req_levels") or []:
+            if skills.get(rl["skill"], 1) < int(rl["level"]):
+                reqs_met = False
+                unmet.append(f"{rl['skill'].split(':')[-1]} Lv.{rl['level']}")
+        for rp in sp.get("req_purchases") or []:
+            if int(bought_map.get(rp["purchase"], 0)) < int(rp["amount"]):
+                reqs_met = False
+                unmet.append(f"Shop:{rp['purchase'].split(':')[-1]}")
+        costs = sp.get("costs") or {}
+        afford = all(int(curs.get(c["currency"], 0)) >= int(c["quantity"]) for c in costs.get("currencies") or []) and all(
+            int(bank.get(it["item"], 0)) >= int(it["quantity"]) for it in costs.get("items") or []
+        )
+        if available_only and (not reqs_met or maxed or not afford):
+            continue
+        rec: dict[str, Any] = {
+            "id": sid,
+            "name": sp.get("name"),
+            "name_zh": sp.get("name_zh"),
+            "subcategory": subcat,
+            "purchased": bought,
+            "buy_limit": limit,
+            "requirements_met": reqs_met,
+            "can_afford": afford,
+            "costs_summary": sp.get("costs_summary"),
+        }
+        if unmet:
+            rec["unmet_requirements"] = unmet
+        out.append(rec)
+    return json.dumps({"source": "offline_save", "count": len(out), "purchases": out}, ensure_ascii=False, indent=2)
 
 
 @mcp.tool()
@@ -763,7 +904,8 @@ def execute_game_op(op: str, params: dict | None = None) -> str:
       - Combat & Gear: combat_fight, combat_dungeon, combat_stop, select_food,
         eat_food, equip, unequip, equip_tool, unequip_tool, swap_loadout,
         select_spell, select_imbuement, toggle_prayer, set_stance, slayer_task
-      - Bank & Shop: shop_buy, bank_sell, bank_open, bank_bury, bank_upgrade
+      - Bank & Shop: shop_buy (supports quantity, max, buy_prereqs, skip_if_purchased),
+        bank_sell, bank_open, bank_bury, bank_upgrade
       - Quests: quest_start, quest_submit, quest_confirm, quest_claim
       - Passive: farming_harvest_all, farming_plant_all, farming_water_all,
         farming_purchase_plots, farming_grain_mill, ranching_maintain,
@@ -902,7 +1044,64 @@ def get_quest_guide(quest_id: str | None = None, category: str | None = None) ->
     return json.dumps(summary, ensure_ascii=False, indent=2)
 
 
+@mcp.tool()
+def get_failure_recovery_status() -> str:
+    """Inspect automatic failure-accumulation triage config, background watchdog
+    state, cooldowns, latest melvor2_failure_report.json, and recent agent
+    triage launches."""
+    return json.dumps(get_recovery_status(bridge_port=BRIDGE_PORT), ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def configure_failure_recovery(
+    enabled: bool | None = None,
+    max_consecutive_failures: int | None = None,
+    max_total_failures: int | None = None,
+    trigger_on_plan_failed: bool | None = None,
+    pause_plan_on_trigger: bool | None = None,
+    poll_interval_seconds: int | None = None,
+    cooldown_seconds: int | None = None,
+    max_auto_revisions: int | None = None,
+    launcher_mode: str | None = None,
+    model: str | None = None,
+    bridge_auto_spawn: bool | None = None,
+) -> str:
+    """Configure when and how MCP wakes an Agent to diagnose accumulated plan
+    failures and submit a revised plan.
+    launcher_mode: 'auto' (agy CLI / ConversationService), 'agy_cli',
+    'conversation_api', or 'command'."""
+    updates = {
+        k: v
+        for k, v in {
+            "enabled": enabled,
+            "max_consecutive_failures": max_consecutive_failures,
+            "max_total_failures": max_total_failures,
+            "trigger_on_plan_failed": trigger_on_plan_failed,
+            "pause_plan_on_trigger": pause_plan_on_trigger,
+            "poll_interval_seconds": poll_interval_seconds,
+            "cooldown_seconds": cooldown_seconds,
+            "max_auto_revisions": max_auto_revisions,
+            "launcher_mode": launcher_mode,
+            "model": model,
+            "bridge_auto_spawn": bridge_auto_spawn,
+        }.items()
+        if v is not None
+    }
+    cfg = save_triage_config(updates)
+    return json.dumps({"ok": True, "config": cfg}, ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def trigger_agent_triage(force: bool = False, dry_run: bool = False) -> str:
+    """Evaluate accumulated plan failures right now and wake an Agent to
+    troubleshoot & revise the plan (set force=True to bypass threshold/cooldown,
+    dry_run=True to inspect the generated failure report and prompt without spawning)."""
+    res = check_and_run_triage(force=force, dry_run=dry_run, bridge_port=BRIDGE_PORT)
+    return json.dumps(res, ensure_ascii=False, indent=2)
+
+
 def main() -> None:
+    start_watchdog_in_background(bridge_port=BRIDGE_PORT)
     mcp.run()
 
 

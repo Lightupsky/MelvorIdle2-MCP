@@ -176,6 +176,9 @@ namespace Melvor2Bridge
                     var sc = Bridge.FindComponent(game, "MelvorBase:Shop", "Shop");
                     CheckProp(report, "Shop.Purchases", sc, "Purchases", fatal: false);
                     CheckMethod(report, "Shop.ProcessPurchase", sc, "ProcessPurchase", fatal: false);
+                    CheckMethod(report, "Shop.GetPurchaseCostTracker", sc, "GetPurchaseCostTracker", fatal: false);
+                    CheckMethod(report, "Shop.GetPurchaseCosts", sc, "GetPurchaseCosts", fatal: false);
+                    CheckMethod(report, "Shop.GetUpgradesPurchased", sc, "GetUpgradesPurchased", fatal: false);
                 });
 
                 CheckSubsystem(report, "Combat", () =>
