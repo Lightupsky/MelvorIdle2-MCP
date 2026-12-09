@@ -185,23 +185,53 @@ namespace Melvor2Bridge
                 var game = Bridge.GetGame();
                 if (game == null) return;
 
-                // We are already on the main game thread inside Health.Damage -> SelfCurrentChanged!
-                if (!ExecuteProactiveEatOnMain(game, targetHp, abortHp, minFoodQty, stopOnLow, out string failReason))
+                // Defer ManualEat to the next main-thread sync point via GodotSynchronizationContext
+                // so we never re-enter GlobalHealth.SelfCurrentChanged while UI/combat listeners are still running.
+                Bridge.PostToMain(() =>
                 {
-                    Bridge.Log($"PROACTIVE SAFETY STOP (event): {failReason}");
-                    lock (LockObj)
+                    if (Interlocked.CompareExchange(ref _inHealthHandler, 1, 0) != 0) return;
+                    try
                     {
-                        if (_state.Status == "running")
+                        bool stillEnabled;
+                        int tHp, aHp, mFood;
+                        bool sLow;
+                        lock (LockObj)
                         {
-                            RecordHistoryLocked("safety_stopped", failReason);
-                            _state.Status = "paused";
-                            _state.StatusReason = "safety:" + failReason;
-                            _stepDispatched = false;
-                            _proactiveEatEnabled = false;
-                            PersistStateLocked();
+                            stillEnabled = _state.Status == "running" && _stepDispatched && _proactiveEatEnabled;
+                            tHp = _proactiveTargetHp;
+                            aHp = _proactiveAbortHp;
+                            mFood = _proactiveMinFoodQty;
+                            sLow = _proactiveStopOnLowFood;
+                        }
+                        if (!stillEnabled) return;
+                        var g = Bridge.GetGame();
+                        if (g == null) return;
+                        if (!ExecuteProactiveEatOnMain(g, tHp, aHp, mFood, sLow, out string failReason))
+                        {
+                            Bridge.Log($"PROACTIVE SAFETY STOP (event): {failReason}");
+                            lock (LockObj)
+                            {
+                                if (_state.Status == "running")
+                                {
+                                    RecordHistoryLocked("safety_stopped", failReason);
+                                    _state.Status = "paused";
+                                    _state.StatusReason = "safety:" + failReason;
+                                    _stepDispatched = false;
+                                    _proactiveEatEnabled = false;
+                                    PersistStateLocked();
+                                }
+                            }
                         }
                     }
-                }
+                    catch (Exception ex)
+                    {
+                        Bridge.Log("Deferred ProactiveEat warning: " + ex.Message);
+                    }
+                    finally
+                    {
+                        Interlocked.Exchange(ref _inHealthHandler, 0);
+                    }
+                });
             }
             catch (Exception ex)
             {

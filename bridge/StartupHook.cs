@@ -57,7 +57,7 @@ namespace Melvor2Bridge
     internal static class Bridge
     {
         public const int Port = 17817;
-        public const string BridgeVersion = "2.5.0";
+        public const string BridgeVersion = "2.5.1";
 
         private static WeakReference _gameRef;
         private static readonly Queue<Action> _mainJobs = new Queue<Action>();
@@ -307,11 +307,95 @@ namespace Melvor2Bridge
         }
 
         // ------------------------------------------------------------------
-        // Main-thread marshalling (Godot SceneTreeTimer.Timeout)
+        // Main-thread marshalling (thread-safe Godot.Dispatcher.SynchronizationContext)
         // ------------------------------------------------------------------
+
+        private static int _mainThreadId = -1;
+        private static int _drainScheduled;
+        private static SynchronizationContext _godotSyncCtx;
+        private static MethodInfo _callableFromAction;
+        private static MethodInfo _callableCallDeferred;
+        private static object _cachedEmptyVariantArray;
+        private static readonly SendOrPostCallback _drainCallback = _ => Drain();
+
+        private static SynchronizationContext GetGodotSyncContext()
+        {
+            var cached = Volatile.Read(ref _godotSyncCtx);
+            if (cached != null) return cached;
+            try
+            {
+                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    if (!string.Equals(asm.GetName().Name, "GodotSharp", StringComparison.OrdinalIgnoreCase)) continue;
+                    var disp = asm.GetType("Godot.Dispatcher");
+                    var prop = disp?.GetProperty("SynchronizationContext", BindingFlags.Public | BindingFlags.Static);
+                    var ctx = prop?.GetValue(null) as SynchronizationContext;
+                    if (ctx != null)
+                    {
+                        Volatile.Write(ref _godotSyncCtx, ctx);
+                        return ctx;
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static bool TryCallDeferredDrain()
+        {
+            try
+            {
+                if (_callableFromAction == null || _callableCallDeferred == null)
+                {
+                    foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        if (!string.Equals(asm.GetName().Name, "GodotSharp", StringComparison.OrdinalIgnoreCase)) continue;
+                        var ct = asm.GetType("Godot.Callable");
+                        var vt = asm.GetType("Godot.Variant");
+                        if (ct == null || vt == null) break;
+                        _callableFromAction = ct.GetMethod("From", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Action) }, null);
+                        _callableCallDeferred = ct.GetMethod("CallDeferred", BindingFlags.Public | BindingFlags.Instance, null, new[] { vt.MakeArrayType() }, null);
+                        _cachedEmptyVariantArray = Array.CreateInstance(vt, 0);
+                        break;
+                    }
+                }
+                if (_callableFromAction != null && _callableCallDeferred != null)
+                {
+                    var callable = _callableFromAction.Invoke(null, new object[] { (Action)Drain });
+                    _callableCallDeferred.Invoke(callable, new[] { _cachedEmptyVariantArray });
+                    return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        internal static void PostToMain(Action job)
+        {
+            if (job == null) return;
+            lock (_mainJobs)
+            {
+                _mainJobs.Enqueue(job);
+            }
+            ScheduleDrain();
+        }
 
         internal static object RunOnMain(Func<object> job, int timeoutMs = 8000)
         {
+            int curTid = Environment.CurrentManagedThreadId;
+            if (_mainThreadId > 0 && curTid == _mainThreadId)
+            {
+                try { return job(); }
+                catch (Exception e) { throw UnwrapException(e); }
+            }
+            var syncCtx = GetGodotSyncContext();
+            if (syncCtx != null && SynchronizationContext.Current == syncCtx)
+            {
+                _mainThreadId = curTid;
+                try { return job(); }
+                catch (Exception e) { throw UnwrapException(e); }
+            }
+
             object result = null;
             Exception error = null;
             var done = new ManualResetEventSlim(false);
@@ -334,34 +418,34 @@ namespace Melvor2Bridge
 
         private static void ScheduleDrain()
         {
-            object mainLoop = CallGodotEngineGetMainLoop();
-            if (mainLoop == null) throw new InvalidOperationException("Godot main loop not ready");
-            MethodInfo createTimer = null;
-            object[] args = null;
-            foreach (var m in mainLoop.GetType().GetMethods())
+            if (Interlocked.CompareExchange(ref _drainScheduled, 1, 0) != 0)
+                return;
+
+            try
             {
-                if (m.Name != "CreateTimer") continue;
-                var ps = m.GetParameters();
-                if (ps.Length == 0 || ps[0].ParameterType != typeof(double)) continue;
-                args = new object[ps.Length];
-                args[0] = 0.001;
-                for (int i = 1; i < ps.Length; i++) args[i] = ps[i].DefaultValue;
-                createTimer = m;
-                break;
+                var syncCtx = GetGodotSyncContext();
+                if (syncCtx != null)
+                {
+                    syncCtx.Post(_drainCallback, null);
+                    return;
+                }
+                if (TryCallDeferredDrain())
+                    return;
+
+                Interlocked.Exchange(ref _drainScheduled, 0);
+                throw new InvalidOperationException("Godot main-thread dispatcher not ready");
             }
-            if (createTimer == null) throw new MissingMethodException("SceneTree.CreateTimer");
-            var timer = createTimer.Invoke(mainLoop, args);
-            if (timer == null) throw new InvalidOperationException("CreateTimer returned null");
-            var ev = timer.GetType().GetEvent("Timeout");
-            if (ev == null) throw new MissingFieldException("SceneTreeTimer.Timeout");
-            MethodInfo handler = ev.EventHandlerType == typeof(Action)
-                ? typeof(Bridge).GetMethod("DrainAction", BindingFlags.Static | BindingFlags.NonPublic)
-                : typeof(Bridge).GetMethod("DrainEventHandler", BindingFlags.Static | BindingFlags.NonPublic);
-            ev.AddEventHandler(timer, Delegate.CreateDelegate(ev.EventHandlerType, handler));
+            catch
+            {
+                Interlocked.Exchange(ref _drainScheduled, 0);
+                throw;
+            }
         }
 
         private static void Drain()
         {
+            _mainThreadId = Environment.CurrentManagedThreadId;
+            Interlocked.Exchange(ref _drainScheduled, 0);
             while (true)
             {
                 Action job;
@@ -370,12 +454,10 @@ namespace Melvor2Bridge
                     if (_mainJobs.Count == 0) return;
                     job = _mainJobs.Dequeue();
                 }
-                job();
+                try { job(); }
+                catch (Exception e) { Log("Drain job error: " + e.GetType().Name + ": " + e.Message); }
             }
         }
-
-        private static void DrainAction() => Drain();
-        private static void DrainEventHandler(object sender, EventArgs e) => Drain();
 
         // ------------------------------------------------------------------
         // Game instance discovery
