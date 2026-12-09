@@ -41,6 +41,8 @@ namespace Melvor2Bridge
         private static string _expectedEntity;
         private static string _expectedActionId;
         private static int _retryCount;
+        private static int _stoppedConfirmTicks;
+        internal const int DefaultStoppedConfirmTicks = 1;
         private static DateTime _lastPersistUtc = DateTime.MinValue;
         private static DateTime _lastDiskCheckUtc = DateTime.MinValue;
         private static DateTime _lastSeenPlanFileMtimeUtc = DateTime.MinValue;
@@ -368,6 +370,7 @@ namespace Melvor2Bridge
                     _state.UpdatedAtUtc = DateTime.UtcNow.ToString("o");
                     // Re-sync expected entity if step was already dispatched, or re-dispatch cleanly
                     _stepDispatched = false;
+                    _stoppedConfirmTicks = 0;
                     PersistStateLocked();
                 }
             }
@@ -626,6 +629,7 @@ namespace Melvor2Bridge
                 _stepDungeonCount = 0;
                 _stepStartItems = snapshots;
                 _retryCount = 0;
+                _stoppedConfirmTicks = 0;
 
                 if (!ok)
                 {
@@ -771,68 +775,98 @@ namespace Melvor2Bridge
                 }
             }
 
-            // 2. Inspect active game action for manual override or unexpected stop
-            if (!step.Op.Equals("wait", StringComparison.OrdinalIgnoreCase) && _expectedEntity != null)
+            // 2. Inspect active game action and evaluate stop conditions (`until`).
+            // Always evaluate `until` BEFORE handling `!isRunning` so a step whose final
+            // action simultaneously completes the goal and exhausts materials / auto-stops
+            // advances cleanly instead of false-pausing with `action_stopped_unexpectedly`.
+            bool tracksAction = !step.Op.Equals("wait", StringComparison.OrdinalIgnoreCase) && _expectedEntity != null;
+            bool isRunning = false;
+            string activeEntity = null;
+            string activeDescId = null;
+            if (tracksAction)
             {
-                var (isRunning, activeEntity, activeDescId) = GetCurrentActiveAction(game);
+                (isRunning, activeEntity, activeDescId) = GetCurrentActiveAction(game);
+            }
 
-                if (isRunning && plan.PauseOnManualOverride)
-                {
-                    bool entityChanged = !string.Equals(activeEntity, _expectedEntity, StringComparison.OrdinalIgnoreCase);
-                    bool recipeChanged = _expectedActionId != null && activeDescId != null
-                        && !string.Equals(activeDescId, _expectedActionId, StringComparison.OrdinalIgnoreCase);
-                    if (entityChanged || recipeChanged)
-                    {
-                        Bridge.Log($"Manual override detected (expected {_expectedEntity}/{_expectedActionId}, actual {activeEntity}/{activeDescId}); pausing plan");
-                        lock (LockObj)
-                        {
-                            _state.Status = "paused";
-                            _state.StatusReason = $"manual_override ({activeEntity}/{activeDescId})";
-                            _stepDispatched = false;
-                            PersistStateLocked();
-                        }
-                        return;
-                    }
-                }
+            string metReason = EvaluateUntilConditions(game, step, out string conditionDiagnostics);
 
-                if (!isRunning)
-                {
-                    // Game stopped the action (e.g. out of raw materials, bank full, died)
-                    bool exhaustAdvances = step.Until?.UntilExhausted == true
-                        || string.Equals(step.OnUnexpectedStop, "advance", StringComparison.OrdinalIgnoreCase);
-                    if (exhaustAdvances)
+            RunningStepDecision decision;
+            int confirmTicksSnapshot;
+            lock (LockObj)
+            {
+                decision = DecideRunningStep(
+                    plan,
+                    step,
+                    _expectedEntity,
+                    _expectedActionId,
+                    isRunning,
+                    activeEntity,
+                    activeDescId,
+                    metReason,
+                    ref _stoppedConfirmTicks,
+                    _retryCount,
+                    DefaultStoppedConfirmTicks);
+                confirmTicksSnapshot = _stoppedConfirmTicks;
+            }
+
+            switch (decision.Action)
+            {
+                case RunningStepAction.PauseManualOverride:
+                    Bridge.Log($"Manual override detected (expected {_expectedEntity}/{_expectedActionId}, actual {activeEntity}/{activeDescId}); pausing plan");
+                    lock (LockObj)
                     {
-                        AdvanceStep("action_exhausted");
-                        return;
+                        _state.Status = "paused";
+                        _state.StatusReason = decision.Reason;
+                        _stepDispatched = false;
+                        _stoppedConfirmTicks = 0;
+                        PersistStateLocked();
                     }
-                    if (string.Equals(step.OnUnexpectedStop, "retry", StringComparison.OrdinalIgnoreCase) && _retryCount < 3)
+                    return;
+
+                case RunningStepAction.AdvanceConditionMet:
+                    if (tracksAction && !isRunning)
+                    {
+                        Bridge.Log($"Step [{_state.CurrentIndex}] action stopped and until-condition met ({decision.Reason}); advancing. diagnostics=[{conditionDiagnostics}]");
+                    }
+                    AdvanceStep(decision.Reason);
+                    return;
+
+                case RunningStepAction.WaitConfirmStopped:
+                    Bridge.Log($"Step [{_state.CurrentIndex}] action stopped ({_expectedEntity}/{_expectedActionId}) before until-condition met (confirm {confirmTicksSnapshot}/{DefaultStoppedConfirmTicks}); waiting 1 tick. diagnostics=[{conditionDiagnostics}]");
+                    return;
+
+                case RunningStepAction.AdvanceExhausted:
+                    Bridge.Log($"Step [{_state.CurrentIndex}] confirmed action stopped ({_expectedEntity}/{_expectedActionId}); advancing as exhausted. diagnostics=[{conditionDiagnostics}]");
+                    AdvanceStep(decision.Reason);
+                    return;
+
+                case RunningStepAction.RetryUnexpectedStop:
+                    int nextRetry;
+                    lock (LockObj)
                     {
                         _retryCount++;
-                        Bridge.Log($"Step [{_state.CurrentIndex}] stopped unexpectedly; retry #{_retryCount}");
-                        lock (LockObj) { _stepDispatched = false; }
-                        return;
+                        nextRetry = _retryCount;
+                        _stepDispatched = false;
+                        _stoppedConfirmTicks = 0;
                     }
+                    Bridge.Log($"Step [{_state.CurrentIndex}] stopped unexpectedly; retry #{nextRetry}. diagnostics=[{conditionDiagnostics}]");
+                    return;
+
+                case RunningStepAction.PauseUnexpectedStop:
+                    Bridge.Log($"Step [{_state.CurrentIndex}] action_stopped_unexpectedly ({_expectedEntity}/{_expectedActionId}); pausing plan. diagnostics=[{conditionDiagnostics}]");
                     lock (LockObj)
                     {
                         RecordHistoryLocked("stopped", "action_stopped_unexpectedly");
                         _state.Status = "paused";
                         _state.StatusReason = "action_stopped_unexpectedly";
                         _stepDispatched = false;
+                        _stoppedConfirmTicks = 0;
                         PersistStateLocked();
                     }
                     return;
-                }
             }
 
-            // 3. Evaluate stop conditions (`until`)
-            string metReason = CheckUntilConditions(game, step);
-            if (metReason != null)
-            {
-                AdvanceStep(metReason);
-                return;
-            }
-
-            // 4. Periodic persistence (every 15s) so offline readers see fresh progress
+            // 3. Periodic persistence (every 15s) so offline readers see fresh progress
             if ((DateTime.UtcNow - _lastPersistUtc).TotalSeconds >= 15)
             {
                 lock (LockObj)
@@ -843,16 +877,84 @@ namespace Melvor2Bridge
             }
         }
 
-        private static string CheckUntilConditions(object game, PlanStep step)
+        internal static RunningStepDecision DecideRunningStep(
+            PlanDefinition plan,
+            PlanStep step,
+            string expectedEntity,
+            string expectedActionId,
+            bool isRunning,
+            string activeEntity,
+            string activeDescId,
+            string metReason,
+            ref int stoppedConfirmTicks,
+            int retryCount,
+            int confirmTicksRequired = DefaultStoppedConfirmTicks)
         {
-            var u = step.Until;
-            if (u == null) return null;
+            bool tracksAction = !string.Equals(step?.Op, "wait", StringComparison.OrdinalIgnoreCase) && expectedEntity != null;
 
-            bool requireAll = string.Equals(step.UntilMode, "all", StringComparison.OrdinalIgnoreCase);
-            var checks = new List<(string name, bool met)>();
+            if (tracksAction && isRunning)
+            {
+                stoppedConfirmTicks = 0;
+                if (plan != null && plan.PauseOnManualOverride)
+                {
+                    bool entityChanged = !string.Equals(activeEntity, expectedEntity, StringComparison.OrdinalIgnoreCase);
+                    bool recipeChanged = expectedActionId != null && activeDescId != null
+                        && !string.Equals(activeDescId, expectedActionId, StringComparison.OrdinalIgnoreCase);
+                    if (entityChanged || recipeChanged)
+                    {
+                        return new RunningStepDecision(
+                            RunningStepAction.PauseManualOverride,
+                            $"manual_override ({activeEntity}/{activeDescId})");
+                    }
+                }
+            }
 
+            // Evaluate completion conditions BEFORE treating `!isRunning` as an unexpected stop.
+            if (metReason != null)
+            {
+                stoppedConfirmTicks = 0;
+                return new RunningStepDecision(RunningStepAction.AdvanceConditionMet, metReason);
+            }
+
+            if (tracksAction && !isRunning)
+            {
+                // If non-exhausted `until` conditions exist, wait `confirmTicksRequired` tick(s)
+                // before declaring an unexpected stop in case bank/quest state updates on the next tick.
+                bool hasNonExhausted = step?.Until != null && step.Until.HasNonExhaustedCondition();
+                if (hasNonExhausted && stoppedConfirmTicks < confirmTicksRequired)
+                {
+                    stoppedConfirmTicks++;
+                    return new RunningStepDecision(
+                        RunningStepAction.WaitConfirmStopped,
+                        $"confirm_stop_{stoppedConfirmTicks}/{confirmTicksRequired}");
+                }
+
+                bool exhaustAdvances = step?.Until?.UntilExhausted == true
+                    || string.Equals(step?.OnUnexpectedStop, "advance", StringComparison.OrdinalIgnoreCase);
+                if (exhaustAdvances)
+                {
+                    stoppedConfirmTicks = 0;
+                    return new RunningStepDecision(RunningStepAction.AdvanceExhausted, "action_exhausted");
+                }
+
+                if (string.Equals(step?.OnUnexpectedStop, "retry", StringComparison.OrdinalIgnoreCase) && retryCount < 3)
+                {
+                    stoppedConfirmTicks = 0;
+                    return new RunningStepDecision(RunningStepAction.RetryUnexpectedStop, "retry");
+                }
+
+                stoppedConfirmTicks = 0;
+                return new RunningStepDecision(RunningStepAction.PauseUnexpectedStop, "action_stopped_unexpectedly");
+            }
+
+            return new RunningStepDecision(RunningStepAction.Continue);
+        }
+
+        private static string EvaluateUntilConditions(object game, PlanStep step, out string diagnostics)
+        {
             double elapsed;
             int actions, subActions, kills, dungeons;
+            Dictionary<string, int> startItems;
             lock (LockObj)
             {
                 elapsed = (DateTime.UtcNow - _stepStartedUtc).TotalSeconds;
@@ -860,52 +962,96 @@ namespace Melvor2Bridge
                 subActions = _stepSubActionCount;
                 kills = _stepKillCount;
                 dungeons = _stepDungeonCount;
+                startItems = new Dictionary<string, int>(_stepStartItems, StringComparer.OrdinalIgnoreCase);
             }
 
+            return EvaluateUntilConditionsCore(
+                step,
+                elapsed,
+                actions,
+                subActions,
+                kills,
+                dungeons,
+                startItems,
+                itemId => Bridge.GetBankItemQuantity(game, itemId),
+                skillId => Bridge.GetSkillLevel(game, skillId),
+                (qId, sId) => InspectQuestDone(game, qId, sId),
+                out diagnostics);
+        }
+
+        internal static string EvaluateUntilConditionsCore(
+            PlanStep step,
+            double elapsed,
+            int actions,
+            int subActions,
+            int kills,
+            int dungeons,
+            IReadOnlyDictionary<string, int> startItems,
+            Func<string, int> getBankQty,
+            Func<string, int> getSkillLevel,
+            Func<string, string, (bool done, string detail)> inspectQuestDone,
+            out string diagnostics)
+        {
+            diagnostics = "none";
+            var u = step?.Until;
+            if (u == null) return null;
+
+            bool requireAll = string.Equals(step.UntilMode, "all", StringComparison.OrdinalIgnoreCase);
+            var checks = new List<(string name, bool met, string diag)>();
+
             if (u.DurationSeconds.HasValue && u.DurationSeconds.Value > 0)
-                checks.Add(($"duration>={u.DurationSeconds.Value}s", elapsed >= u.DurationSeconds.Value));
+                checks.Add(($"duration>={u.DurationSeconds.Value}s", elapsed >= u.DurationSeconds.Value, $"duration={elapsed:F1}/{u.DurationSeconds.Value:F1}s"));
 
             if (u.ActionCount.HasValue && u.ActionCount.Value > 0)
-                checks.Add(($"actions>={u.ActionCount.Value}", actions >= u.ActionCount.Value));
+                checks.Add(($"actions>={u.ActionCount.Value}", actions >= u.ActionCount.Value, $"actions={actions}/{u.ActionCount.Value}"));
 
             if (u.SubActionCount.HasValue && u.SubActionCount.Value > 0)
-                checks.Add(($"sub_actions>={u.SubActionCount.Value}", subActions >= u.SubActionCount.Value));
+                checks.Add(($"sub_actions>={u.SubActionCount.Value}", subActions >= u.SubActionCount.Value, $"sub_actions={subActions}/{u.SubActionCount.Value}"));
 
             if (u.KillCount.HasValue && u.KillCount.Value > 0)
-                checks.Add(($"kills>={u.KillCount.Value}", kills >= u.KillCount.Value));
+                checks.Add(($"kills>={u.KillCount.Value}", kills >= u.KillCount.Value, $"kills={kills}/{u.KillCount.Value}"));
 
             if (u.DungeonCount.HasValue && u.DungeonCount.Value > 0)
-                checks.Add(($"dungeons>={u.DungeonCount.Value}", dungeons >= u.DungeonCount.Value));
+                checks.Add(($"dungeons>={u.DungeonCount.Value}", dungeons >= u.DungeonCount.Value, $"dungeons={dungeons}/{u.DungeonCount.Value}"));
 
             if (u.ItemQty != null && !string.IsNullOrWhiteSpace(u.ItemQty.Item))
             {
-                int cur = Bridge.GetBankItemQuantity(game, u.ItemQty.Item);
+                int cur = getBankQty != null ? getBankQty(u.ItemQty.Item) : 0;
                 if (u.ItemQty.Gte.HasValue)
-                    checks.Add(($"item_qty({u.ItemQty.Item})>={u.ItemQty.Gte.Value}", cur >= u.ItemQty.Gte.Value));
+                    checks.Add(($"item_qty({u.ItemQty.Item})>={u.ItemQty.Gte.Value}", cur >= u.ItemQty.Gte.Value, $"item_qty({u.ItemQty.Item})={cur}(gte={u.ItemQty.Gte.Value})"));
                 if (u.ItemQty.Lte.HasValue)
-                    checks.Add(($"item_qty({u.ItemQty.Item})<={u.ItemQty.Lte.Value}", cur <= u.ItemQty.Lte.Value));
+                    checks.Add(($"item_qty({u.ItemQty.Item})<={u.ItemQty.Lte.Value}", cur <= u.ItemQty.Lte.Value, $"item_qty({u.ItemQty.Item})={cur}(lte={u.ItemQty.Lte.Value})"));
             }
 
             if (u.ItemGained != null && !string.IsNullOrWhiteSpace(u.ItemGained.Item) && u.ItemGained.Amount > 0)
             {
-                int start = _stepStartItems.TryGetValue(u.ItemGained.Item, out var sq) ? sq : 0;
-                int cur = Bridge.GetBankItemQuantity(game, u.ItemGained.Item);
-                checks.Add(($"item_gained({u.ItemGained.Item})>={u.ItemGained.Amount}", (cur - start) >= u.ItemGained.Amount));
+                int start = (startItems != null && startItems.TryGetValue(u.ItemGained.Item, out var sq)) ? sq : 0;
+                int cur = getBankQty != null ? getBankQty(u.ItemGained.Item) : 0;
+                int gained = cur - start;
+                checks.Add(($"item_gained({u.ItemGained.Item})>={u.ItemGained.Amount}", gained >= u.ItemGained.Amount, $"item_gained({u.ItemGained.Item})={gained}/{u.ItemGained.Amount}(start={start},cur={cur})"));
             }
 
             if (u.SkillLevel != null && !string.IsNullOrWhiteSpace(u.SkillLevel.Skill) && u.SkillLevel.Gte > 0)
             {
-                int lvl = Bridge.GetSkillLevel(game, u.SkillLevel.Skill);
-                checks.Add(($"skill_level({u.SkillLevel.Skill})>={u.SkillLevel.Gte}", lvl >= u.SkillLevel.Gte));
+                int lvl = getSkillLevel != null ? getSkillLevel(u.SkillLevel.Skill) : 0;
+                checks.Add(($"skill_level({u.SkillLevel.Skill})>={u.SkillLevel.Gte}", lvl >= u.SkillLevel.Gte, $"skill_level({u.SkillLevel.Skill})={lvl}/{u.SkillLevel.Gte}"));
             }
 
             if (u.QuestStepDone != null && !string.IsNullOrWhiteSpace(u.QuestStepDone.Quest))
             {
-                bool qMet = CheckQuestDone(game, u.QuestStepDone.Quest, u.QuestStepDone.Step);
-                checks.Add(($"quest_done({u.QuestStepDone.Quest})", qMet));
+                var (qMet, qDetail) = inspectQuestDone != null
+                    ? inspectQuestDone(u.QuestStepDone.Quest, u.QuestStepDone.Step)
+                    : (false, "no_inspector");
+                checks.Add(($"quest_done({u.QuestStepDone.Quest})", qMet, $"quest_done({u.QuestStepDone.Quest},step={u.QuestStepDone.Step ?? "*"})={qMet}({qDetail})"));
             }
 
-            if (checks.Count == 0) return null;
+            if (checks.Count == 0)
+            {
+                diagnostics = u.UntilExhausted ? "until_exhausted=true" : "none";
+                return null;
+            }
+
+            diagnostics = string.Join("; ", checks.ConvertAll(c => c.diag));
 
             if (requireAll)
             {
@@ -919,17 +1065,18 @@ namespace Melvor2Bridge
             }
         }
 
-        private static bool CheckQuestDone(object game, string questId, string stepId)
+        private static (bool done, string detail) InspectQuestDone(object game, string questId, string stepId)
         {
             var qComp = Bridge.FindComponent(game, "MelvorBase:Quests", "Quests");
-            if (qComp == null) return false;
+            if (qComp == null) return (false, "quests_comp_missing");
             var nid = Bridge.NormalizeId(questId);
             foreach (var aq in Bridge.EnumerateDictionaryValues(Bridge.Prop(qComp, "ActiveQuests")))
             {
                 var id = Bridge.Prop(Bridge.Prop(aq, "Data"), "Id")?.ToString();
                 if (!string.Equals(id, nid, StringComparison.OrdinalIgnoreCase)) continue;
-                var qState = Bridge.Prop(aq, "State")?.ToString();
-                if (qState == "Completed" || qState == "Claimed") return true;
+                var qState = Bridge.Prop(aq, "State")?.ToString() ?? "null";
+                if (qState == "Completed" || qState == "Claimed")
+                    return (true, $"quest={qState}");
                 if (stepId != null)
                 {
                     var steps = Bridge.Prop(aq, "ActiveSteps") as IEnumerable;
@@ -938,13 +1085,17 @@ namespace Melvor2Bridge
                         foreach (var s in steps)
                         {
                             if (Bridge.Prop(s, "Id")?.ToString() == stepId)
-                                return Bridge.Prop(s, "State")?.ToString() == "Complete";
+                            {
+                                var sState = Bridge.Prop(s, "State")?.ToString() ?? "null";
+                                return (sState == "Complete", $"quest={qState},step[{stepId}]={sState}");
+                            }
                         }
                     }
+                    return (false, $"quest={qState},step[{stepId}]=not_found");
                 }
-                return false;
+                return (false, $"quest={qState}");
             }
-            return false;
+            return (false, "quest_not_found");
         }
 
         private static (bool isRunning, string entityId, string descId) GetCurrentActiveAction(object game)
@@ -1295,6 +1446,7 @@ namespace Melvor2Bridge
             _expectedEntity = null;
             _expectedActionId = null;
             _retryCount = 0;
+            _stoppedConfirmTicks = 0;
             _proactiveEatEnabled = false;
             _proactiveTargetHp = 0;
             _proactiveAbortHp = 0;
@@ -1612,7 +1764,7 @@ namespace Melvor2Bridge
         [JsonPropertyName("quest_step_done")] public QuestStepCondition QuestStepDone { get; set; }
         [JsonPropertyName("until_exhausted")] public bool UntilExhausted { get; set; }
 
-        public bool HasAnyCondition() =>
+        public bool HasNonExhaustedCondition() =>
             (DurationSeconds.HasValue && DurationSeconds.Value > 0)
             || (ActionCount.HasValue && ActionCount.Value > 0)
             || (SubActionCount.HasValue && SubActionCount.Value > 0)
@@ -1621,8 +1773,32 @@ namespace Melvor2Bridge
             || ItemQty != null
             || ItemGained != null
             || SkillLevel != null
-            || QuestStepDone != null
-            || UntilExhausted;
+            || QuestStepDone != null;
+
+        public bool HasAnyCondition() => HasNonExhaustedCondition() || UntilExhausted;
+    }
+
+    internal enum RunningStepAction
+    {
+        Continue,
+        PauseManualOverride,
+        AdvanceConditionMet,
+        WaitConfirmStopped,
+        AdvanceExhausted,
+        RetryUnexpectedStop,
+        PauseUnexpectedStop
+    }
+
+    internal readonly struct RunningStepDecision
+    {
+        public RunningStepAction Action { get; }
+        public string Reason { get; }
+
+        public RunningStepDecision(RunningStepAction action, string reason = null)
+        {
+            Action = action;
+            Reason = reason;
+        }
     }
 
     internal sealed class ItemQtyCondition

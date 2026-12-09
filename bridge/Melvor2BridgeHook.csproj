@@ -12,10 +12,14 @@
     <RootNamespace>Melvor2Bridge</RootNamespace>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="..\dashboard\index.html" LogicalName="dashboard.html" />
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>PlanSchedulerTests</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 
 </Project>

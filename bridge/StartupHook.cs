@@ -57,7 +57,7 @@ namespace Melvor2Bridge
     internal static class Bridge
     {
         public const int Port = 17817;
-        public const string BridgeVersion = "2.5.1";
+        public const string BridgeVersion = "2.5.2";
 
         private static WeakReference _gameRef;
         private static readonly Queue<Action> _mainJobs = new Queue<Action>();
