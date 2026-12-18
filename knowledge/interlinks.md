@@ -1,6 +1,6 @@
 # 跨技能 / 战斗 / 任务 / 商店物品联动
 
-> 由 `MelvorBase.json` 自动推导，共 **544** 个跨系统流转物品。
+> 由 `MelvorBase.json` 自动推导，共 **545** 个跨系统流转物品。
 
 | 物品 ID | 名称 | 售价(GP) | 产出方 | 消耗方 |
 |---|---|---|---|---|
@@ -37,6 +37,7 @@
 | `MelvorBase:AttunedEssence` | Attuned Essence | 1 | Combat, Mining, Thieving | Herblore |
 | `MelvorBase:Banana` | Banana | 23 | Combat, Farming | Cooking, Herblore |
 | `MelvorBase:BananaTreeSeed` | Banana Tree Seed | 162 | Thieving | Farming |
+| `MelvorBase:BankBox` | Bank Box | 127250 | Thieving | Shop |
 | `MelvorBase:BankChestKeyHalfA` | Bank Chest Key Half (a) | 87590 | Thieving | ItemUpgrade |
 | `MelvorBase:BankChestKeyHalfB` | Bank Chest Key Half (b) | 75674 | Thieving | ItemUpgrade |
 | `MelvorBase:BarrentoeHerb` | Barrentoe Herb | 25 | Farming | Herblore |
@@ -334,8 +335,8 @@
 | `MelvorBase:RabbitFoot` | Rabbit Foot | 509 | Hunting | Beastcrafting |
 | `MelvorBase:RabbitFur` | Rabbit Fur | 39 | Hunting | Beastcrafting, Herblore |
 | `MelvorBase:RainbowSlime` | Rainbow Slime | 483 | Combat | ItemUpgrade, Shop |
-| `MelvorBase:RanchersChestKeyHalfA` | Ranchers Chest Key Half (a) | 15037 | Thieving | ItemUpgrade |
-| `MelvorBase:RanchersChestKeyHalfB` | Ranchers Chest Key Half (b) | 54388 | Thieving | ItemUpgrade |
+| `MelvorBase:RanchersChestKeyHalfA` | Rancher's Chest Key Half (a) | 15037 | Thieving | ItemUpgrade |
+| `MelvorBase:RanchersChestKeyHalfB` | Rancher's Chest Key Half (b) | 54388 | Thieving | ItemUpgrade |
 | `MelvorBase:RanchingPotionP2A` | Ranching Potion P2-A | 4 | Herblore | Shop |
 | `MelvorBase:RaptorTalon` | Raptor Talon | 61 | Hunting | Beastcrafting |
 | `MelvorBase:RawBeef` | Raw Beef | 1 | Combat, Hunting, Ranching, Thieving | Cooking |

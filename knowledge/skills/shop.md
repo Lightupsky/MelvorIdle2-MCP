@@ -1,6 +1,6 @@
 # Shop（商店，含完整价格与购买条件）
 
-> 实体 ID：`MelvorBase:Shop` | 组件：`Shop` | 当前在售 **461** 件商品（另已剔除 **38** 件旧版已下架/隐藏 `ShopPurchase` 定义，如旧版一体式 `CopperPickaxe` 等，已被新工具配件 `*Head`/`*Handle`/`*Pole`/`*Binding` 替代）。
+> 实体 ID：`MelvorBase:Shop` | 组件：`Shop` | 当前在售 **462** 件商品（另已剔除 **38** 件旧版已下架/隐藏 `ShopPurchase` 定义，如旧版一体式 `CopperPickaxe` 等，已被新工具配件 `*Head`/`*Handle`/`*Pole`/`*Binding` 替代）。
 
 ## Arena Reward Shop (`AgilityArenaRewardShop`)
 
@@ -172,6 +172,7 @@
 
 | ID | 名称 | 价格 | 限购 | 获得物品/加成 | 购买条件 |
 |---|---|---|---|---|---|
+| `MelvorBase:BankSpaceThieving4` | +50 Bank Slots | Bank Box | 1 | FlatMaxStacks:50 |  |
 | `MelvorBase:BankSpaceCombat1` | +50 Bank Slots | 25,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× HobgolbinCamp |
 | `MelvorBase:BankSpaceCombat2` | +50 Bank Slots | 50,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× HarvestFarm |
 | `MelvorBase:BankSpaceCombat3` | +50 Bank Slots | 100,000 Gold Pieces | 1 | FlatMaxStacks:50 | 通关 10× VenomPit |

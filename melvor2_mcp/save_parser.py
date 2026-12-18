@@ -620,7 +620,7 @@ def _decode_mastery_guild(r: Reader, _version: int = 0) -> dict:
     return {"selected_category": selected_cat, "tasks": tasks}
 
 
-def _decode_pets(r: Reader, _version: int = 0) -> dict:
+def _decode_pets(r: Reader, version: int = 0) -> dict:
     count = r.int32()
     pets: dict[str, dict] = {}
     for _ in range(count):
@@ -633,21 +633,47 @@ def _decode_pets(r: Reader, _version: int = 0) -> dict:
             gr = pr.region()
             if gr.remaining() >= 8:
                 prog = gr.double()
-        pets[pid] = {"unlocked": unlocked, "progress": prog}
+        obtained_info = None
+        # SaveVersion 34 (Alpha0_11_9) added optional PetObtainedInfo
+        if version >= 34 and not pr.eof() and pr.boolean():
+            if pr.remaining() >= 8 + 1 + 8:
+                xp = pr.double()
+                training_time_ms = None
+                if pr.boolean() and pr.remaining() >= 8:
+                    training_time_ms = pr.double()
+                character_age_ms = pr.int64() if pr.remaining() >= 8 else 0
+                if unlocked:
+                    obtained_info = {
+                        "xp": xp,
+                        "training_time_ms": training_time_ms,
+                        "character_age_ms": character_age_ms,
+                    }
+        entry: dict[str, Any] = {"unlocked": unlocked, "progress": prog}
+        if obtained_info is not None:
+            entry["obtained_info"] = obtained_info
+        pets[pid] = entry
     return {"pets": pets}
 
 
+TICK_INTERVAL_MS = 50.0
+
+
 def _decode_bonfire(r: Reader, _version: int = 0) -> dict:
-    # Timer.WriteTo: double remaining_ms + bool is_running (9 bytes)
-    remaining_ms = r.double()
-    timer_running = r.boolean()
+    # FillableTimer.WriteTo: int32 _maxTicks + int32 _ticksLeft + bool _paused (9 bytes)
+    max_ticks = r.int32()
+    ticks_left = r.int32()
+    paused = r.boolean()
     bonfire = r.string() if r.boolean() else None
     is_active = r.boolean() if not r.eof() else False
     return {
         "bonfire": bonfire,
         "is_active": is_active,
-        "timer_running": timer_running,
-        "remaining_ms": remaining_ms,
+        "timer_running": not paused,
+        "paused": paused,
+        "max_ticks": max_ticks,
+        "ticks_left": ticks_left,
+        "remaining_ms": ticks_left * TICK_INTERVAL_MS,
+        "max_ms": max_ticks * TICK_INTERVAL_MS,
     }
 
 

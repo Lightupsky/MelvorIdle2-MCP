@@ -14,20 +14,20 @@
 | `MelvorBase:ThugChief` | Thug Chief | NPC | LowtownDistrict | 15 | 13 | 3.0 | 1 | 120/52 | 5-21 | C:Copper Gloves,Copper Helmet,Copper Mallet,Copper Platebody… R:Iron Mallet,Thug Chief Ring,Thug Chest Key Half (a) |
 | `MelvorBase:Craftsman` | Craftsman | NPC | SeashadePort | 17 | 14 | 3.0 | 1 | 124/57 | 6-24 | C:Clay,Bucket of Sand,Bucket of Water,Pack of Vials… R:Unpowered Orb,Empty Lantern,Craftman's Monocle |
 | `MelvorBase:Fisherman` | Fisherman | NPC | SeashadePort | 20 | 17 | 3.0 | 1 | 177/62 | 6-28 | C:Basic Bait,Raw Shrimp,Raw Sardine,Raw Herring… R:Raw Salmon,Raw Lobster,Fisherman's Raincoat |
-| `MelvorBase:Farmer` | Farmer | NPC | FarmersMarket | 25 | 19 | 3.0 | 1 | 185/72 | 7-38 | C:Potato,Onion,Lettuce,Wheat… R:Corn,Straw Hat,Ranchers Chest Key Half (a) |
+| `MelvorBase:Farmer` | Farmer | NPC | FarmersMarket | 25 | 19 | 3.0 | 1 | 185/72 | 7-38 | C:Potato,Onion,Lettuce,Wheat… R:Corn,Straw Hat,Rancher's Chest Key Half (a) |
 | `MelvorBase:WizardScholar` | Wizard Scholar | NPC | MageTower | 28 | 20 | 3.0 | 1 | 189/80 | 8-44 | C:Air Rune,Water Rune,Mind Rune,Air Staff… R:Water Wizard Boots,Air Rune,Water Rune,Lost Sibling's Wand (c) |
 | `MelvorBase:Chef` | Chef | NPC | SeashadePort | 30 | 22 | 3.0 | 1 | 238/82 | 8-49 | C:Bread,Beef,Chicken Sandwich,Banana Pancake… R:Apple Pie,Salmon Sushi,Chef's Hat |
 | `MelvorBase:CapitalGuard` | Capital Guard | NPC | Quests | 32 | 17 | 3.0 | 1 | 414/100 | 11-85 | R:Confiscated Visitor Pass |
 | `MelvorBase:Bandit` | Bandit | NPC | BanditEncampment | 33 | 22 | 3.0 | 1 | 243/90 | 9-57 | C:Oak Bow,Studded Leather Shield,Chainmail Cowl,Steel Crossbow… R:Mithril 2H Crossbow,Chainmail Chaps,Bandit Gloves |
-| `MelvorBase:LockedRanchersChest` | Locked Ranchers Chest | Chest | FarmersMarket | 33 | 74 | 8.0 | 1 | 480/97 | 9-57 | C:Feathers,Cowhide,Wool,Silk… R:Elk Hide,Elk Antler,Ranchers Belt,Ranchers Chest Key Half (b) |
+| `MelvorBase:LockedRanchersChest` | Locked Rancher's Chest | Chest | FarmersMarket | 33 | 74 | 8.0 | 1 | 480/97 | 9-57 | C:Feathers,Cowhide,Wool,Silk… R:Elk Hide,Elk Antler,Rancher's Belt,Rancher's Chest Key Half (b) |
 | `MelvorBase:MarketSeedStall` | Market Seed Stall | Stall | FarmersMarket | 35 | 20 | 6.0 | 1 | 164/67 | 0-0 | C:Potato Seed,Onion Seed,Lettuce Seed,Wheat Seed… R:Banana Tree Seed,Apple Tree Seed,Cherry Tree Seed |
 | `MelvorBase:Astrologer` | Astrologer | NPC | MageTower | 36 | 25 | 3.0 | 1 | 248/95 | 10-66 | C:Stardust,Magic Dust,Moonlight Minnow,Earth Rune… R:Astral Rune,Golden Stardust,Astrolabe |
 | `MelvorBase:Herbalist` | Herbalist | NPC | FarmersMarket | 38 | 25 | 3.0 | 1 | 251/100 | 10-72 | C:Woodcutting Potion P1-A,Fishing Potion P1-A,Mining Potion P1-A,Woodcutting Potion P2-A… R:Sporlyle Herb Seed,Mortar and Pestle |
-| `MelvorBase:BanditFletcher` | Bandit Fletcher | NPC | BanditEncampment | 42 | 30 | 3.0 | 1 | 349/107 | 11-85 | C:Iron Arrows,Steel Arrows,Mithril Arrows,Adamant Arrows… R:Maple Bow,Rune Javelin,Fletchers Vambrace |
+| `MelvorBase:BanditFletcher` | Bandit Fletcher | NPC | BanditEncampment | 42 | 30 | 3.0 | 1 | 349/107 | 11-85 | C:Iron Arrows,Steel Arrows,Mithril Arrows,Adamant Arrows… R:Maple Bow,Rune Javelin,Fletcher's Vambrace |
 | `MelvorBase:Runecrafter` | Runecrafter | NPC | MageTower | 47 | 35 | 3.0 | 1 | 357/117 | 12-103 | C:Earth Rune,Mind Rune,Fire Rune,Chaos Rune… R:Air Rune,Water Rune,Earth Rune,Fire Rune… |
 | `MelvorBase:AbyssalVaultDoor` | Abyssal Vault Door | Chest | IvoryAthenaeum | 50 | 137 | 8.0 | 1 | 1100/189 | 11-85 | C:Maple Log,Adamantite Bar,Fire Rune,Decay Rune… |
 | `MelvorBase:Archivist` | Archivist | NPC | IvoryAthenaeum | 50 | 48 | 3.0 | 1 | 550/140 | 11-85 | C:Air Rune,Mind Rune,Unpowered Orb,Death Rune… R:Ivory Athenaeum Key |
-| `MelvorBase:BanditWoodcutter` | Bandit Woodcutter | NPC | BanditEncampment | 50 | 41 | 3.0 | 1 | 454/147 | 12-115 | C:Stick,Normal Log,Oak Log,Willow Log… R:Bird Nest,Eagle Nest,Yew Log,Woodcutters Gloves… |
+| `MelvorBase:BanditWoodcutter` | Bandit Woodcutter | NPC | BanditEncampment | 50 | 41 | 3.0 | 1 | 454/147 | 12-115 | C:Stick,Normal Log,Oak Log,Willow Log… R:Bird Nest,Eagle Nest,Yew Log,Woodcutter's Gloves… |
 | `MelvorBase:ForbiddenLibrary` | Forbidden Library | Heist | MageTower | 50 | 1213 | 4.0 | 10 | 1420/177 | 29-173 | C:Body Rune,Death Rune,Decay Rune,Fire Battlestaff… Fin:Fire Battlewand,Earth Battlestaff,Mystic Air Wand,Mystic Water Staff… |
 | `MelvorBase:LowerFloors` | Lower Floors | Heist | IvoryAthenaeum | 50 | 4000 | 3.0 | 30 | 1420/177 | 11-85 | C:Bread,Lockpick,Adamant Helmet,Mud Wizard Hat… Fin:Map of Lower Floors,Abyssal Vault Key Mould |
 | `MelvorBase:Blacksmith` | Blacksmith | NPC | CapitalMarketplace | 53 | 42 | 3.0 | 1 | 458/156 | 13-129 | C:Copper Helmet,Copper Dagger,Iron Sword,Iron Helmet… R:Adamant 2H Sword,Adamant Helmet,Blacksmith's Tongs |
@@ -35,7 +35,7 @@
 | `MelvorBase:CraftingStall` | Crafting Stall | Stall | CapitalMarketplace | 55 | 39 | 6.0 | 1 | 339/111 | 0-0 | C:Leather,Wool,Silk,String… |
 | `MelvorBase:BanditLeader` | Bandit Leader | NPC | BanditEncampment | 57 | 47 | 3.0 | 1 | 465/165 | 14-146 | C:Steel Arrows,Mithril Arrows,Adamant Arrows,Rune Arrows… R:Hard Elk Leather Boots,Studded Elk Leather Vambraces,Bandit Bow |
 | `MelvorBase:StolenGoods` | Stolen Goods | Heist | BanditEncampment | 60 | 2515 | 4.0 | 15 | 1870/207 | 34-242 | C:Topaz Bolts,Lockpick,Sapphire Bolts,Ruby Bolts… Fin:Hard Elk Leather Vambraces,Hard Elk Leather Boots,Hard Elk Leather Cowl,Hard Elk Leather Shield… |
-| `MelvorBase:Miner` | Miner | NPC | KeltestaMiningTown | 61 | 54 | 3.0 | 1 | 594/174 | 15-166 | C:Stone,Copper Ore,Iron Ore,Coal… R:Runite Ore,Dawnsteel Ore,Miners Helmet,Miners Boots |
+| `MelvorBase:Miner` | Miner | NPC | KeltestaMiningTown | 61 | 54 | 3.0 | 1 | 594/174 | 15-166 | C:Stone,Copper Ore,Iron Ore,Coal… R:Runite Ore,Dawnsteel Ore,Miner's Helmet,Miner's Boots |
 | `MelvorBase:LockedBankChest` | Locked Bank Chest | Chest | CapitalMarketplace | 63 | 187 | 8.0 | 1 | 1247/198 | 15-177 | C:Topaz,Sapphire,Silver Bar,Gold Bar R:Diamond,Jewelled Necklace,Bank Box,Bank Chest Key Half (b) |
 | `MelvorBase:CapitalCitizen` | Capital Citizen | NPC | CapitalMarketplace | 65 | 61 | 3.0 | 1 | 600/183 | 15-187 | C:Silver Bar,Silver Topaz Ring,Silver Topaz Amulet,Silver Sapphire Ring… R:Silver Emerald Ring,Silver Diamond Ring,Commoner Shoes,Bank Chest Key Half (a) |
 | `MelvorBase:StoneMason` | Stone Mason | NPC | KeltestaMiningTown | 66 | 62 | 3.0 | 1 | 602/186 | 16-193 | C:Stone,Clay,Blackstone,Blackstone Powder… R:Uncut Emerald,Geode,Stone,Prized Stone (c) |
@@ -45,7 +45,7 @@
 | `MelvorBase:PalaceCitizen` | Palace Citizen | NPC | DesertPalace | 80 | 53 | 3.0 | 1 | 946/255 | 18-278 | C:Gold Bar,Gold Topaz Ring,Gold Topaz Amulet,Gold Ruby Ring… R:Gold Diamond Ring,Gold Diamond Amulet,Fancy Top |
 | `MelvorBase:OreStall` | Ore Stall | Stall | KeltestaMiningTown | 85 | 71 | 6.0 | 1 | 739/182 | 0-0 | C:Copper Ore,Iron Ore,Coal,Silver Ore… |
 | `MelvorBase:PalaceGuard` | Palace Guard | NPC | DesertPalace | 89 | 83 | 3.0 | 1 | 960/283 | 20-341 | C:Sugar,Lockpick,Adamant Scimitar,Adamant Gloves… R:Dragon Gloves,Dragon Scimitar,Palace Scimitar |
-| `MelvorBase:LockedBeastChest` | Locked Beast Chest | Chest | GolCamp | 90 | 379 | 8.0 | 1 | 2370/315 | 20-349 | C:Striped Hyena Hide,Wolf Fur,Scabjaw Beast Horn,Blood Hawk Talon… R:Caribou Hide,Caribou Antler,Beastcrafters Knife,Map to Torag Grounds… |
+| `MelvorBase:LockedBeastChest` | Locked Beast Chest | Chest | GolCamp | 90 | 379 | 8.0 | 1 | 2370/315 | 20-349 | C:Striped Hyena Hide,Wolf Fur,Scabjaw Beast Horn,Blood Hawk Talon… R:Caribou Hide,Caribou Antler,Beastcrafter's Knife,Map to Torag Grounds… |
 | `MelvorBase:GemStall` | Gem Stall | Stall | DesertPalace | 92 | 76 | 6.0 | 1 | 873/192 | 0-0 | C:Uncut Topaz,Uncut Sapphire,Uncut Ruby,Uncut Emerald… |
 | `MelvorBase:PalaceBattlemage` | Palace Battlemage | NPC | DesertPalace | 92 | 112 | 3.0 | 1 | 1118/290 | 21-364 | C:Earth Rune,Air Rune,Water Rune,Decay Rune… R:Elemental Wizard Hat,Earth Fury Wand,Palace Wand |
 | `MelvorBase:PalaceVault` | Palace Vault | Heist | DesertPalace | 92 | 5152 | 4.0 | 25 | 3580/353 | 49-546 | C:Emerald,Diamond,Gold Emerald Ring,Gold Emerald Amulet… Fin:Gold Jadestone Amulet,Winged Boots,Aphiros Medallion |

@@ -1,5 +1,24 @@
 # Changelog — Melvor2-MCP
 
+## V0.0.6-0119a (2026-12-18)
+
+> **MCP 插件版本**：`V0.0.6`（共 31 个 MCP 工具）  
+> **适配游戏版本**：`Melvor Idle 2 v0.11.9-alpha`（`0119a`，Godot 4.8.0 + .NET 10.0.16 / `SaveVersion 34`，实测 `0.11.9-alpha.6`）  
+> **内置桥接版本**：`Melvor2BridgeHook v2.6.0`
+
+### 核心更新内容
+- **同步 `v0.11.9-alpha` 游戏更新（Godot 4.8.0 / `SaveVersion 34`）**：
+  - 离线知识库全量同步至 `v0.11.9-alpha.6`（Godot 4.8.0 PCK）：在售商店增至 **462** 件（新增偷窃 `Bank Box` 兑换 `+50 Bank Slots` 的 `MelvorBase:BankSpaceThieving4`，另剔除 38 件已下架旧商品）；跨系统物品联动增至 **545** 条；同步 `MQ6`（Dungeon Breakout）新增 `Hunting Lv.23` 推荐要求、灵巧 `Evade2AdvancedPath`/`Climb5AdvancedPath` 技巧由 Balancing 调整为 Jumping、`Lobster Sandwich` 售价由 160 GP 调整为 225 GP 等数据及多处英文撇号文本修正。
+  - **离线存档解析升级（`save_parser.py` / `server.py`）**：新增 `SaveVersion 34`（`Alpha0_11_9`）`ActivePet.ObtainedInfo` 宠物解锁统计解析（`xp`、`training_time_ms`、`character_age_ms`），并在 `get_equipment_and_setup` 中透出 `pets_obtained_info`；顺带修复 `_decode_bonfire` 原先将 `FillableTimer`（`int32 max_ticks` + `int32 ticks_left` + `bool paused`）误按 `double` 解码导致剩余时间异常的问题。
+- **桥接升级至 `v2.6.0`（Godot 4.8 主线程安全 + 调度器防误停）**：
+  - **Godot 4.8 主线程安全修复（`StartupHook.cs`）**：修复 `GetGame()` 在后台线程直接调用 `FindGame()` 并反射遍历 `Godot.Node` 引擎属性触发 `Multiplayer can only be manipulated from the main thread` 报错的问题；改为经由 `RunOnMain` 在主线程执行查找，并跳过 `Godot.*` 命名空间声明的引擎属性/字段。
+  - **同步调度器防误停改进与单元测试（`PlanScheduler.cs` / `bridge/tests/PlanSchedulerTests`）**：在 `DecideRunningStep` 中优先评估 `until` 停止条件再处理 `!isRunning`，并引入 `DefaultStoppedConfirmTicks` 二次确认 tick，避免最后一次动作同时达成目标并耗尽材料时误报 `action_stopped_unexpectedly`；附带 10 项 C# 单元测试（`PlanSchedulerTests`）。
+- **安装脚本 `.NET` 升级兼容修复（`bridge/InstallBridge.ps1`）**：
+  - 修复 Steam 更新游戏内置 `.NET` 运行时（如 `10.0.15` → `10.0.16`）覆盖 `hostfxr.dll` 后，因旧版 `hostfxr_clr.dll` 已存在而未刷新备份的问题；现自动识别微软签名 `hostfxr.dll` 并更新 `hostfxr_clr.dll`。
+  - `-Rebuild` 在缺少 `gcc` 时保留预编译 `hostfxr_wrapper.dll` 并给出警告，不再强制中断 C# 桥接重编译。
+
+---
+
 ## V0.0.5-0118a (2026-12-08)
 
 > **MCP 插件版本**：`V0.0.5`（共 31 个 MCP 工具）  

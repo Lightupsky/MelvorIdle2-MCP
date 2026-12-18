@@ -18,6 +18,7 @@ knowledge/data/decompiled/
 **/obj/
 **/*.pdb
 bridge/*.o
+bridge/tests/**/bin/
 
 # Release output folder & large video binary (uploaded as GitHub Release assets)
 Publish/

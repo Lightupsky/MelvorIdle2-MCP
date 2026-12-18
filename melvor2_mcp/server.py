@@ -285,6 +285,11 @@ def get_equipment_and_setup() -> str:
     shop = save.shop_purchases()
     pets_raw = save.pets()
     unlocked_pets = sorted(k for k, v in pets_raw.items() if v.get("unlocked"))
+    pets_obtained_info = {
+        k: v["obtained_info"]
+        for k, v in sorted(pets_raw.items())
+        if v.get("unlocked") and v.get("obtained_info")
+    }
     return json.dumps(
         {
             "combat": save.combat_setup(),
@@ -297,6 +302,7 @@ def get_equipment_and_setup() -> str:
             "astrology_summary": compute_offline_astrology(save)["summary"],
             "pets_unlocked_count": len(unlocked_pets),
             "pets_unlocked": unlocked_pets,
+            "pets_obtained_info": pets_obtained_info,
             "shop_purchased_count": len(shop),
             "shop_purchased": shop,
         },

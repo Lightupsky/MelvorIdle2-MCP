@@ -203,7 +203,7 @@
 
 | ID | 名称 | 等级 | 经验 | 间隔(s) | 步骤 | 材料 | 产物 | 需求 |
 |---|---|---|---|---|---|---|---|---|
-| `MelvorBase:StonersPickaxe` | Stoners Pickaxe | 60 | 2500 | 2.0 | 10 | Stoner's Pickaxe (Damaged), 100× Stone, 50× Adamantite Bar | Stoner's Pickaxe |  |
+| `MelvorBase:StonersPickaxe` | Stoner's Pickaxe | 60 | 2500 | 2.0 | 10 | Stoner's Pickaxe (Damaged), 100× Stone, 50× Adamantite Bar | Stoner's Pickaxe |  |
 | `MelvorBase:EssenceImbuedPickaxe` | Essence Imbued Pickaxe | 85 | 10000 | 2.0 | 20 | Essence Imbued Pickaxe (Damaged), Mystify Wand, 500× Pure Essence, 100× Dawnsteel Bar | Essence Imbued Pickaxe |  |
 | `MelvorBase:GemstonePickaxe` | Gemstone Pickaxe | 92 | 20000 | 2.0 | 25 | Gemstone Pickaxe (Damaged), Emerald Gemscale, 100× Dragonrune Bar | Gemstone Pickaxe |  |
 | `MelvorBase:InfernalPickaxe` | Infernal Pickaxe | 98 | 25000 | 2.0 | 30 | Infernal Pickaxe (Damaged), 500× Dragonite Bar, Cul Torag Core | Infernal Pickaxe |  |

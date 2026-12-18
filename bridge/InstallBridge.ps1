@@ -110,25 +110,42 @@ if ($Rebuild -or -not (Test-Path $hookBuilt)) {
 
 if ($Rebuild -or -not (Test-Path $wrapperDll)) {
     $gcc = Get-Command gcc -ErrorAction SilentlyContinue
-    if (-not $gcc) { Write-Error "gcc (MinGW-w64) not found in PATH (required when -Rebuild is set or prebuilt wrapper is missing)." }
-    Write-Host "Building hostfxr_wrapper.dll ..."
-    $wrapperSrc = Join-Path $bridge 'hostfxr_wrapper.c'
-    & $gcc.Source -c (Join-Path $bridge 'hostfxr_thunks.S') -o (Join-Path $bridge 'hostfxr_thunks.o')
-    if ($LASTEXITCODE -ne 0) { Write-Error "gcc failed on thunks." }
-    & $gcc.Source -shared -O2 -o $wrapperDll $wrapperSrc `
-        (Join-Path $bridge 'hostfxr_thunks.o') (Join-Path $bridge 'hostfxr_wrapper.def')
-    if ($LASTEXITCODE -ne 0) { Write-Error "gcc failed on wrapper." }
-    Remove-Item (Join-Path $bridge 'hostfxr_thunks.o') -Force -ErrorAction SilentlyContinue
+    if ($gcc) {
+        Write-Host "Building hostfxr_wrapper.dll ..."
+        $wrapperSrc = Join-Path $bridge 'hostfxr_wrapper.c'
+        & $gcc.Source -c (Join-Path $bridge 'hostfxr_thunks.S') -o (Join-Path $bridge 'hostfxr_thunks.o')
+        if ($LASTEXITCODE -ne 0) { Write-Error "gcc failed on thunks." }
+        & $gcc.Source -shared -O2 -o $wrapperDll $wrapperSrc `
+            (Join-Path $bridge 'hostfxr_thunks.o') (Join-Path $bridge 'hostfxr_wrapper.def')
+        if ($LASTEXITCODE -ne 0) { Write-Error "gcc failed on wrapper." }
+        Remove-Item (Join-Path $bridge 'hostfxr_thunks.o') -Force -ErrorAction SilentlyContinue
+    } elseif (Test-Path $wrapperDll) {
+        Write-Warning "gcc (MinGW-w64) not found; keeping prebuilt hostfxr_wrapper.dll."
+    } else {
+        Write-Error "gcc (MinGW-w64) not found in PATH and prebuilt hostfxr_wrapper.dll is missing."
+    }
 }
 
-# Backup original hostfxr.dll -> hostfxr_clr.dll (idempotent)
+# Backup original hostfxr.dll -> hostfxr_clr.dll (also refresh when Steam updates .NET hostfxr.dll)
 $realFxr = Join-Path $dataDir 'hostfxr_clr.dll'
 $origFxr = Join-Path $dataDir 'hostfxr.dll'
-if (-not (Test-Path $realFxr)) {
-    if (-not (Test-Path $origFxr)) {
-        Write-Error "Original hostfxr.dll not found under $dataDir"
+$wrapperLen = (Get-Item $wrapperDll).Length
+if (Test-Path $origFxr) {
+    $origInfo = Get-Item $origFxr
+    $isMicrosoftHostfxr = $origInfo.VersionInfo.CompanyName -and ($origInfo.VersionInfo.CompanyName -match 'Microsoft')
+    $isDifferentSize = ($origInfo.Length -ne $wrapperLen)
+    if ($isMicrosoftHostfxr -or (-not (Test-Path $realFxr))) {
+        Write-Host "Backing up original hostfxr.dll ($($origInfo.VersionInfo.ProductVersion)) -> hostfxr_clr.dll"
+        Move-Item $origFxr $realFxr -Force
+    } elseif ($isDifferentSize -and (Test-Path $realFxr)) {
+        # Fallback if CompanyName metadata is absent: treat non-matching file larger than wrapper as real hostfxr
+        if ($origInfo.Length -gt $wrapperLen) {
+            Write-Host "Refreshing hostfxr_clr.dll from updated hostfxr.dll"
+            Move-Item $origFxr $realFxr -Force
+        }
     }
-    Move-Item $origFxr $realFxr
+} elseif (-not (Test-Path $realFxr)) {
+    Write-Error "Original hostfxr.dll not found under $dataDir"
 }
 
 Copy-Item $wrapperDll $origFxr -Force

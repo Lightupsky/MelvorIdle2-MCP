@@ -31,7 +31,7 @@
 | `MelvorBase:SaltwindBay` | Saltwind Bay | CombatAreas | Easy |  |  |  |
 | `MelvorBase:GreenMangroves` | Green Mangroves | CombatAreas | Intermediate |  | Mangrove Strider (`MangroveStrider`), Bug Swarm (`BugSwarm`), Creeper Vines (`CreeperVines`), Mangrove Caterpillar (`MangroveCaterpillar`), Mangrove Mantis (`MangroveMantis`) |  |
 | `MelvorBase:MistyWetlands` | Misty Wetlands | CombatAreas | Easy |  |  |  |
-| `MelvorBase:MistyThicket` | Misty Thicket | CombatAreas | Intermediate |  | Treant (`Treant`), Will O Wisp (`WillOWisp`), Oak Treant (`OakTreant`), Spirit Stag (`SpiritStag`), Willow Treant (`WillowTreant`) | Woodcutting Lv.35 |
+| `MelvorBase:MistyThicket` | Misty Thicket | CombatAreas | Intermediate |  | Treant (`Treant`), Will o' Wisp (`WillOWisp`), Oak Treant (`OakTreant`), Spirit Stag (`SpiritStag`), Willow Treant (`WillowTreant`) | Woodcutting Lv.35 |
 | `MelvorBase:HauntedGraveyard` | Haunted Graveyard | CombatAreas | Easy |  |  |  |
 | `MelvorBase:ForsakenHollow` | Forsaken Hollow (D) | CombatAreas | Easy |  |  |  |
 | `MelvorBase:ToweringDivide` | Towering Divide | CombatAreas | Advanced |  | Wolf (`Wolf`), Harpy (`Harpy`), Dire Wolf (`DireWolf`), Stone Elemental (`StoneElemental`), Savage Dire Wolf (`SavageDireWolf`) |  |
@@ -157,7 +157,7 @@
 | `MelvorBase:PoisonousSerpent` | Poisonous Serpent | Neutral / Accurate | 30/1/1/45/67/1 | 2.6 | Poisonous |  |  |
 | `MelvorBase:SilkbackScarab` | Silkback Scarab | Neutral / Block | 30/47/47/40/1/1 | 3.1 | SiltBurns |  | 100%:[Silver Ruby Ring, Silver Ruby Amulet, Uncut Ruby, Pile of Silt, Scarab Charm…] |
 | `MelvorBase:ToxicRazorfish` | Toxic Razorfish | Water / Slash | 30/50/48/41/1/1 | 2.4 | Poisonous | Bone | 55%:[Raw Salmon, Raw Trout, Toxic Resin, Toxic Razors Scimitar] |
-| `MelvorBase:WillOWisp` | Will O Wisp | Fire / Defensive | 30/1/1/41/1/65 | 2.6 | BurningBody | Magic Dust | 50%:[Ash, Will o Wisp Lantern] |
+| `MelvorBase:WillOWisp` | Will o' Wisp | Fire / Defensive | 30/1/1/41/1/65 | 2.6 | BurningBody | Magic Dust | 50%:[Ash, Will o' Wisp Lantern] |
 | `MelvorBase:MurkwoodTrapper` | Murkwood Trapper | Air / Stab | 32/50/50/42/1/1 | 2.6 | Spider |  | 65%:[Spider Silk, Steel Boots, Mithril Boots, Spider Silk Boots] |
 | `MelvorBase:Siltspinner` | Siltspinner | Neutral / Accurate | 32/1/1/42/66/1 | 2.8 | SiltBurns |  | 100%:[Steel Arrows, Mithril Arrows, Adamant Arrows, Spider Silk, Pile of Silt…] |
 | `MelvorBase:NightfangFish` | Nightfang Fish | Water / Stab | 33/61/59/51/1/1 | 2.4 |  | Bone | 30%:[Nightreed Seed, Nightreed, Steel Dagger, Mithril Dagger, Nightfang Dagger] |

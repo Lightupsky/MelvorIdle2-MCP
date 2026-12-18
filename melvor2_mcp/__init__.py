@@ -1,3 +1,3 @@
 """Melvor Idle 2 MCP server and offline save parser."""
 
-__version__ = "0.0.4-0118a"
+__version__ = "0.0.6-0119a"

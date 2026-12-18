@@ -57,7 +57,7 @@ namespace Melvor2Bridge
     internal static class Bridge
     {
         public const int Port = 17817;
-        public const string BridgeVersion = "2.5.2";
+        public const string BridgeVersion = "2.6.0";
 
         private static WeakReference _gameRef;
         private static readonly Queue<Action> _mainJobs = new Queue<Action>();
@@ -477,7 +477,23 @@ namespace Melvor2Bridge
                 }
             }
 
-            object game = FindGame();
+            object game = null;
+            if (GetGodotSyncContext() != null)
+            {
+                try
+                {
+                    game = RunOnMain(() => FindGame(), 2000);
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+            else if (_mainThreadId > 0 && Environment.CurrentManagedThreadId == _mainThreadId)
+            {
+                game = FindGame();
+            }
+
             if (game != null)
             {
                 _gameRef = new WeakReference(game);
@@ -570,10 +586,12 @@ namespace Melvor2Bridge
             var t = main.GetType();
             foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public))
             {
+                if (IsGodotEngineType(f.DeclaringType)) continue;
                 try { var v = f.GetValue(main); if (v != null) values.Add(v); } catch { }
             }
             foreach (var p in t.GetProperties(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public))
             {
+                if (IsGodotEngineType(p.DeclaringType)) continue;
                 try
                 {
                     if (!p.CanRead || p.GetIndexParameters().Length > 0) continue;
@@ -595,6 +613,15 @@ namespace Melvor2Bridge
                 if (g != null) return g;
             }
             return null;
+        }
+
+        private static bool IsGodotEngineType(Type t)
+        {
+            if (t == null) return false;
+            var ns = t.Namespace;
+            if (ns != null && (ns == "Godot" || ns.StartsWith("Godot.", StringComparison.Ordinal)))
+                return true;
+            return false;
         }
 
         private static object TryGetActiveGame(object state)

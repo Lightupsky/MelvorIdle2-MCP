@@ -31,12 +31,12 @@
 | `MelvorBase:Climb4` | Climb 4 | `Climb4AdvancedPath` | ClimbTraining | 30 | 52/44 | 4 | **82** | 328 | 16-20 | Climbing, Evading |  |
 | `MelvorBase:Arena2` | Arena 2 | `Arena2AdvancedPath` | Arenas | 40 | 236/0 | 7 (1陷阱) | **102** | 714 | 18-22 | Climbing, Evading, Jumping | 10× Arena Entry Ticket |
 | `MelvorBase:Evade2` | Evade 2 | `Evade2SimplePath` | EvadeTraining | 40 | 74/49 | 4 | **102** | 408 | 12-15 | Evading |  |
-| `MelvorBase:Evade2` | Evade 2 | `Evade2AdvancedPath` | EvadeTraining | 40 | 102/49 | 4 | **102** | 408 | 12-16 | Balancing, Evading |  |
+| `MelvorBase:Evade2` | Evade 2 | `Evade2AdvancedPath` | EvadeTraining | 40 | 102/49 | 4 | **102** | 408 | 12-16 | Evading, Jumping |  |
 | `MelvorBase:AbyssalVaultEscape` | Abyssal Vault Escape | `AbyssalVaultEscapeAdvancedPath` | AbyssalVault | 45 | 400/0 | 10 (1陷阱) | **102** | 1020 | 18-22 | Climbing, Evading, Jumping |  |
 | `MelvorBase:Jump3` | Jump 3 | `Jump3SimplePath` | JumpTraining | 45 | 91/111 | 4 | **112** | 448 | 16-19 | Jumping |  |
 | `MelvorBase:Jump3` | Jump 3 | `Jump3AdvancedPath` | JumpTraining | 45 | 92/111 | 4 | **112** | 448 | 16-20 | Climbing, Jumping |  |
 | `MelvorBase:Climb5` | Climb 5 | `Climb5SimplePath` | ClimbTraining | 50 | 185/132 | 6 | **147** | 882 | 22-27 | Climbing |  |
-| `MelvorBase:Climb5` | Climb 5 | `Climb5AdvancedPath` | ClimbTraining | 50 | 196/132 | 6 | **147** | 882 | 22-26 | Balancing, Climbing |  |
+| `MelvorBase:Climb5` | Climb 5 | `Climb5AdvancedPath` | ClimbTraining | 50 | 196/132 | 6 | **147** | 882 | 22-26 | Climbing, Jumping |  |
 | `MelvorBase:NightClimb` | Night Climb | `NightClimbAdvancedPath` | NightSprints | 50 | 369/0 | 10 | **147** | 1470 | 24-26 | Climbing, Evading, Jumping |  |
 | `MelvorBase:Balance1` | Balance 1 | `Balance1SimplePath` | BalanceTraining | 55 | 74/28 | 2 | **159** | 318 | 4-5 | Balancing |  |
 | `MelvorBase:AshenLandsTrail` | Ashen Lands Trail | `AshenLandsTrailAdvancedPath` | UniqueTrails | 60 | 1105/0 | 9 (3陷阱) | **195** | 1755 | 25-30 | Balancing, Climbing, Evading, Jumping | BankItemFound: 1× Map to Ashen Lands |

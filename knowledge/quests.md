@@ -44,7 +44,7 @@
 
 ### `MelvorBase:MQ6` — Dungeon Breakout / 逃出地牢
 - **前置条件**：Quest:Rocky Rumble(MQ5)
-- **提示/推荐要求**：Woodcutting Lv.25; Smithing Lv.25
+- **提示/推荐要求**：Woodcutting Lv.25; Smithing Lv.25; Hunting Lv.23
 - **奖励**：30,000 Gold Pieces, 250× Oak Log, 200× Willow Log
   - **Step 0** (`0`): 提交材料/费用: 10× Silver Bar *(说明: Gold coins aren't good enough, eh?)*
   - **Step 1** (`1`): 伐木 1× FortressWall1 → Smithing 制作 1× ReinforcedWoodcuttersAxe → 伐木 1× FortressWall2 *(说明: Just press it into the wall and cut, no problem.)*

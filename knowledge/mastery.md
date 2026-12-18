@@ -346,7 +346,7 @@
 - `[Novice +1pt]` 条件:ThievingItemGained: 1× Commoner Shoes (`ThievingTask127`)
 - `[Novice +1pt]` 条件:ThievingItemGained: 200× Ancient Stone Splint (`ThievingTask134`)
 - `[Novice +1pt]` 条件:ThievingItemGained: 10× Gemstone Fragment (`ThievingTask137`)
-- `[Novice +1pt]` 条件:ThievingItemGained: 1× Beastcrafters Knife (`ThievingTask147`)
+- `[Novice +1pt]` 条件:ThievingItemGained: 1× Beastcrafter's Knife (`ThievingTask147`)
 - `[Novice +1pt]` 条件:Thieving Lv.10 (`ThievingTask7`)
 - `[Novice +1pt]` 条件:ThievingItemGained: 1× Thug Armband (`ThievingTask90`)
 

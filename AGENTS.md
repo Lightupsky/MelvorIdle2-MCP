@@ -1,26 +1,26 @@
-# Melvor Idle 2 MCP 连接器（V0.0.5-0118a）— Agent 交接与开发文档
+# Melvor Idle 2 MCP 连接器（V0.0.6-0119a）— Agent 交接与开发文档
 
-> 当前离线数据已同步至 **Melvor Idle 2 `v0.11.8-alpha`**（`SaveVersion 33`，提取自 `Melvor2.exe` PCK）。
+> 当前离线数据已同步至 **Melvor Idle 2 `v0.11.9-alpha`**（`SaveVersion 34`，Godot 4.8.0，提取自 `Melvor2.exe` PCK）。
 
 ## 目标
 
 为 Melvor Idle 2（Godot 4.7 + .NET 10 桌面游戏，Steam 版 EA 阶段）提供完整的 MCP 接入、离线数据提取、**多维度规划支持**与**内置自主计划队列引擎**，实现：
 
 1. **全离线知识库提取（无需开游戏）**：直接解析 `Melvor2.exe` 内嵌 Godot PCK 中的 `Data/Packages/MelvorBase.json` + `Locale/zh_CN.po`，1 秒内生成全物品（1,811）、商店真实价格（499）、37 个主/支线任务、**25 技能专精公会（3,253 个专精任务，全 35 类目标与 7 类结构化条件 + 150 项段位加成）**、**12 星座 240 占星节点**、**370 灵巧障碍 Max Hit 与捷径**、42 套装备套装、192 敌人掉落表与 25 技能配方（含生火 Blessed Cores 与 29 种狩猎陷阱）。
-2. **离线存档全量解析（支持 `SaveVersion 32–33`）**：即使游戏关闭，也能从 `.sav` 解析技能/XP、仓库（含 `SaveVersion 32` 银行标签图标）、货币、任务进度、**25 技能专精公会任务进度**、**占星节点/统计/战斗生命（兼容 `SaveVersion 33`）**、已购商店、装备、工具带、食物、战斗/法术/祷告、屠魔任务、宠物、生火篝火与敏捷技巧。
+2. **离线存档全量解析（支持 `SaveVersion 32–34`）**：即使游戏关闭，也能从 `.sav` 解析技能/XP、仓库（含 `SaveVersion 32` 银行标签图标）、货币、任务进度、**25 技能专精公会任务进度**、**占星节点/统计/战斗生命（兼容 `SaveVersion 33`）**、已购商店、装备、工具带、食物、战斗/法术/祷告、屠魔任务、宠物（含 `SaveVersion 34` 解锁统计 `ObtainedInfo`）、生火篝火（`FillableTimer`）与敏捷技巧。
 3. **全覆盖游戏操控**：桥接支持 40+ 项操作（全部采集/工匠/支援技能、狩猎选陷阱/诱饵/无陷阱、战斗选怪/地下城/吃食物/法术/祷告/姿态/换装/工具带/Loadout/屠魔、商店购买、银行卖/开箱/埋骨/升级、任务提交与领奖、农耕与牧场购地/建围栏/升阶/围栏升级/买卖动物/一键维护、篝火、占星节点、敏捷捷径）。
 4. **内置自主计划队列调度器（Plan Scheduler）**：Agent 综合六大维度（主线/支线任务、技能专精任务、工具带/装备套装、占星/篝火/图鉴、农耕/牧场被动、战斗生态）一次编排好 Plan JSON 下发给桥接后即可退出，由游戏内调度器自动按顺序执行数小时，并具备**灵巧死亡风险拦截**与**主动智能自动进食（Proactive Auto-Eat）**保护。
 
 ## 架构总览
 
 ```
-Melvor2-MCP-V0.0.5-0118a/
+Melvor2-MCP-V0.0.6-0119a/
 ├── README.md                        对外使用与安装文档
-├── CHANGELOG.md                     版本日志 (V0.0.5-0118a)
+├── CHANGELOG.md                     版本日志 (V0.0.6-0119a)
 ├── Setup.ps1                        一键配置向导（.venv + 离线提取 + 桥接安装 + MCP JSON）
 ├── StartDashboard.ps1               独立可视化面板一键启动脚本（http://127.0.0.1:17818）
 ├── melvor2_mcp/                     Python MCP 包 (FastMCP，共 31 个工具)
-│   ├── save_parser.py               二进制存档解析（支持 SaveVersion 32–33；含 Quests/MasteryGuild/Astrology/Statistics/Combat.Player/Shop/Equipment/Toolbelt/Food/Combat/Slayer/Pets/Bonfire/Techniques）
+│   ├── save_parser.py               二进制存档解析（支持 SaveVersion 32–34；含 Quests/MasteryGuild/Astrology/Statistics/Combat.Player/Shop/Equipment/Toolbelt/Food/Combat/Slayer/Pets/Bonfire/Techniques）
 │   ├── save_io.py                   存档定位 + SaveDecompress 调用（自动探测 ~/.dotnet）
 │   ├── plan_validator.py            离线/实时上下文 Plan 静态校验（灵巧 Max Hit + 商店在售目录/前置链 + 占星等级 + DisplayRequirements）+ 专精公会离线进度计算 + 知识库中英文检索
 │   ├── triage.py                    失败累积守护与自动拉起 Agent 排查/修订计划引擎
@@ -29,7 +29,7 @@ Melvor2-MCP-V0.0.5-0118a/
 │   └── __main__.py
 ├── dashboard/
 │   └── index.html                   「羊皮手账 / 暗墨黄铜」双主题可视化调度面板（同步嵌入到桥接 DLL 的 GET /）
-├── bridge/                          游戏内 .NET 桥接（v2.5.0，纯反射 + System.Text.Json，net8.0 加载于游戏 .NET 10）
+├── bridge/                          游戏内 .NET 桥接（v2.6.0，纯反射 + System.Text.Json，net8.0 加载于游戏 .NET 10）
 │   ├── Melvor2BridgeHook.csproj
 │   ├── StartupHook.cs               Bootstrap 入口、HTTP :17817 路由、内嵌面板 GET /、RunOnMain 主线程封送
 │   ├── CompatibilityGuard.cs        EA 版本反射自检（含 MasteryGuild / Passive / Hunting）、熔断器、优雅退场与 melvor2_compat_report.json
@@ -68,7 +68,7 @@ Melvor2-MCP-V0.0.5-0118a/
 如需同步重新反编译 `GamesByMalcs.Melvor2.dll`：`extract_offline.py --decompile`（需安装 `ilspycmd`）。
 
 ### 3. 启动可视化调度手账网页
-- **内置模式（部署 `v2.5.0` 桥接后，游戏运行时免额外进程）**：浏览器直接打开 `http://127.0.0.1:17817/`。
+- **内置模式（部署 `v2.6.0` 桥接后，游戏运行时免额外进程）**：浏览器直接打开 `http://127.0.0.1:17817/`。
 - **独立代理模式（支持游戏关闭时的离线存档回退）**：`.\StartDashboard.ps1 -Port 17818 -Open`
 
 ## EA 更新兼容性保护与故障排查（`CompatibilityGuard`）
