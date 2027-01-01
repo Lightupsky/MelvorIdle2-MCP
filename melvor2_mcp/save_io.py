@@ -1,4 +1,4 @@
-"""Locates Melvor Idle 2 save files and decodes them via the SaveDecompress tool."""
+"""Locates Melvor Idle 2 save files and decodes them using the platform decoder."""
 
 from __future__ import annotations
 
@@ -21,6 +21,10 @@ DECOMPRESS_EXE = (
 
 def saves_root() -> Path:
     """Directory that holds per-platform save folders."""
+    if sys.platform == "darwin":
+        if os.environ.get("MELVOR2_TEST_DIR"):
+            return Path(os.environ["MELVOR2_TEST_DIR"])
+        return Path.home() / "Library/Application Support" / GAME_DIR_NAME / GAME_NAME
     appdata = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
     return appdata / GAME_DIR_NAME / GAME_NAME
 
@@ -55,6 +59,20 @@ def _find_dotnet_root() -> str | None:
 
 
 def decompress(save_path: Path) -> bytes:
+    if sys.platform == "darwin":
+        import brotli
+
+        # The game's BrotliStream may only be flushed. Drain all buffered output
+        # even when the decoder still expects a final block.
+        decoder = brotli.Decompressor()
+        data = bytearray(decoder.process(save_path.read_bytes()))
+        while not decoder.is_finished():
+            chunk = decoder.process(b"")
+            if not chunk:
+                break
+            data.extend(chunk)
+        return bytes(data)
+
     if not DECOMPRESS_EXE.exists():
         raise FileNotFoundError(
             f"SaveDecompress tool not found at {DECOMPRESS_EXE}. "

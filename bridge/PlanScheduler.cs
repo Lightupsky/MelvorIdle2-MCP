@@ -1606,7 +1606,9 @@ namespace Melvor2Bridge
                 File.WriteAllText(tmp, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
                 File.Move(tmp, FailureReportFilePath, overwrite: true);
 
+#if !MELVOR_MAC
                 MaybeSpawnExternalTriage();
+#endif
             }
             catch (Exception ex)
             {

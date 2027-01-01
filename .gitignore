@@ -29,3 +29,12 @@ Branding/*.mp4
 Thumbs.db
 .vscode/
 .idea/
+
+# macOS builds and local game data
+macos/bin/
+*.sav
+*.sav.bak
+*.pck
+.key-*
+*.log
+melvor2_plan.json

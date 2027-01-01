@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);MELVOR_MAC</DefineConstants>
+    <GamePath Condition="'$(GamePath)' == ''">$(HOME)/Library/Application Support/Steam/steamapps/common/Melvor Idle 2/Melvor2.app/Contents/Resources/data_GamesByMalcs.Melvor2_macos_arm64</GamePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="GodotSharp" HintPath="$(GamePath)/GodotSharp.dll" Private="false" />
+    <Compile Include="../bridge/*.cs" />
+    <EmbeddedResource Include="../dashboard/index.html" LogicalName="dashboard.html" />
+    <EmbeddedResource Include="../bridge/zh_map.json" LogicalName="zh_map.json" />
+  </ItemGroup>
+</Project>

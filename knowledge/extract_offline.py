@@ -100,7 +100,7 @@ def extract_from_exe(exe_path: Path, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     extracted: list[dict] = []
     with open(exe_path, "rb") as f:
-        pck_off, pck_size = find_pe_pck_section(f)
+        pck_off = 0 if exe_path.suffix.lower() == ".pck" else find_pe_pck_section(f)[0]
         header, entries = read_pck_index(f, pck_off)
         for path, abs_off, sz, fl in entries:
             is_pkg = path.startswith("Data/Packages/") and path.endswith(".json")
@@ -179,7 +179,11 @@ def run_decompile(game_root: Path, out_dir: Path) -> None:
 
 
 def detect_game_exe() -> Path | None:
-    """Auto-detect Melvor2.exe from relative path or Windows Steam libraries."""
+    """Locate the Steam game executable or its standalone macOS PCK."""
+    if sys.platform == "darwin":
+        app = os.environ.get("MELVOR2_APP") or "~/Library/Application Support/Steam/steamapps/common/Melvor Idle 2/Melvor2.app"
+        return Path(app).expanduser() / "Contents/Resources/Melvor2.pck"
+
     rel = DEFAULT_GAME_ROOT / "Melvor2.exe"
     if rel.is_file():
         return rel
@@ -234,7 +238,7 @@ def detect_game_exe() -> Path | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Offline Melvor Idle 2 data extractor")
     ap.add_argument("--exe", type=Path, default=None,
-                    help="Path to Melvor2.exe (auto-detected via Steam if omitted)")
+                    help="Path to Melvor2.exe or Melvor2.pck (auto-detected via Steam if omitted)")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT,
                     help="Output directory (default: knowledge/data)")
     ap.add_argument("--decompile", action="store_true",

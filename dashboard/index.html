@@ -918,7 +918,7 @@ async function planCmd(act, body) {
   try {
     await fetchJson('/plan/' + act, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(!API_BASE && { 'X-Melvor-Dashboard': '1' }) },
       body: JSON.stringify(body || {})
     });
     await refreshAll();

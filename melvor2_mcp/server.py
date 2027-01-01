@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 import urllib.parse
 from datetime import datetime, timezone
@@ -37,7 +38,7 @@ from .plan_validator import (
     search_knowledge_data,
     validate_plan_dict,
 )
-from .save_io import active_save, find_save_files, load_save
+from .save_io import active_save, find_save_files, load_save, saves_root
 from .save_parser import ParsedSave
 from .triage import (
     check_and_run_triage,
@@ -52,16 +53,19 @@ mcp = FastMCP("melvor-idle-2")
 _cache: dict[str, Any] = {"path": None, "mtime": 0.0, "parsed": None, "at": 0.0}
 
 BRIDGE_PORT = int(os.environ.get("MELVOR2_BRIDGE_PORT", "17817"))
+if sys.platform == "darwin" and os.environ.get("MELVOR2_TEST_DIR"):
+    BRIDGE_PORT = 17819
 
 
 def _plan_file_path() -> Path:
-    appdata = os.environ.get("APPDATA", "")
-    return Path(appdata) / "Games By Malcs" / "Melvor Idle 2" / "melvor2_plan.json"
+    return saves_root() / "melvor2_plan.json"
 
 
 def _is_game_running() -> bool:
     import subprocess
 
+    if sys.platform == "darwin":
+        return subprocess.run(["/usr/bin/pgrep", "-x", "Melvor2"], stdout=subprocess.DEVNULL).returncode == 0
     out = subprocess.run(
         ["tasklist", "/fi", "imagename eq Melvor2.exe", "/fo", "csv"],
         capture_output=True,
@@ -111,21 +115,27 @@ def _bridge_call(path: str, payload: dict | None = None) -> str:
 
     url = f"http://127.0.0.1:{BRIDGE_PORT}{path}"
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
-    req = urllib.request.Request(
-        url,
-        data=data,
-        method="POST" if data is not None else "GET",
-        headers={"Content-Type": "application/json; charset=utf-8"} if data is not None else {},
-    )
+    req = urllib.request.Request(url, data=data)
+    if data is not None:
+        req.add_header("Content-Type", "application/json; charset=utf-8")
+    if sys.platform == "darwin" and data is not None:
+        from .macos import key_path
+
+        try:
+            req.add_unredirected_header("X-Melvor-Key", key_path().read_text().strip())
+        except OSError:
+            return json.dumps({"ok": False, "error": "Launch the game with macos/Launch.command first."})
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        # Never forward a local bridge key to a configured HTTP proxy.
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=10) as resp:
             return resp.read().decode("utf-8")
     except Exception as e:
         return json.dumps(
             {
                 "ok": False,
                 "error": f"Bridge unavailable: {e}. "
-                "Launch the game via Steam with bridge/InstallBridge.ps1 run to enable live actions.",
+                "Start the game with the bridge enabled and enter a save.",
             },
             ensure_ascii=False,
         )
@@ -704,7 +714,7 @@ def set_action_plan(plan: dict | str, validate_first: bool = True) -> str:
                 "ok": True,
                 "mode": "offline_queued",
                 "plan_file": str(p),
-                "note": "Game is not running; plan saved and will auto-start when you launch Melvor Idle 2 and load your save.",
+                "note": "Bridge offline. Plan saved for the next bridge-enabled game session.",
                 "validation_warnings": validation["warnings"],
                 "state": state_obj,
             },
@@ -778,7 +788,7 @@ def get_live_state() -> str:
     """Get live in-game state from the bridge hook (skills, currencies, active
     actions with timers, HP, selected food, quests summary, and plan status)."""
     if not _bridge_available():
-        return json.dumps({"error": "Bridge not reachable. Launch the game via Steam with InstallBridge.ps1 installed."})
+        return json.dumps({"error": "Bridge not reachable. Start the game with the bridge enabled and enter a save."})
     return _bridge_call("/state")
 
 
@@ -985,7 +995,7 @@ def browse_knowledge(topic: str) -> str:
     t = topic.strip().lower()
     if t in _KNOWLEDGE_DOCS:
         path = KNOWLEDGE_DIR / _KNOWLEDGE_DOCS[t]
-    elif t.startswith("skills:"):
+    elif t.startswith("skills:") and t[7:].strip().isalpha():
         path = KNOWLEDGE_DIR / "skills" / (t[7:].strip() + ".md")
     else:
         skills = sorted(
@@ -1107,7 +1117,11 @@ def trigger_agent_triage(force: bool = False, dry_run: bool = False) -> str:
 
 
 def main() -> None:
-    start_watchdog_in_background(bridge_port=BRIDGE_PORT)
+    if sys.platform == "darwin":
+        # Do not launch external troubleshooting agents from the Mac bridge.
+        mcp.disable(names={"get_failure_recovery_status", "configure_failure_recovery", "trigger_agent_triage"})
+    else:
+        start_watchdog_in_background(bridge_port=BRIDGE_PORT)
     mcp.run()
 
 

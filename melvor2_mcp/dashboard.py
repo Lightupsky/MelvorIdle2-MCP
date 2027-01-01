@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import socket
+import sys
 import urllib.error
 import urllib.request
 import webbrowser
@@ -24,15 +25,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .plan_validator import compute_offline_mastery, load_zh_map
-from .save_io import active_save, load_save
+from .save_io import active_save, load_save, saves_root
 
 HERE = Path(__file__).resolve().parent
 HTML_PATH = HERE.parent / "dashboard" / "index.html"
 BRIDGE_PORT = int(os.environ.get("MELVOR2_BRIDGE_PORT", "17817"))
-
-
-def _data_dir() -> Path:
-    return Path(os.environ.get("APPDATA", "")) / "Games By Malcs" / "Melvor Idle 2"
 
 
 def _bridge_up() -> bool:
@@ -116,7 +113,7 @@ def _offline_state() -> dict:
 
 
 def _offline_plan() -> dict:
-    p = _data_dir() / "melvor2_plan.json"
+    p = saves_root() / "melvor2_plan.json"
     if p.is_file():
         try:
             return json.loads(p.read_text(encoding="utf-8"))
@@ -126,7 +123,7 @@ def _offline_plan() -> dict:
 
 
 def _offline_health() -> dict:
-    p = _data_dir() / "logs" / "melvor2_compat_report.json"
+    p = saves_root() / "logs" / "melvor2_compat_report.json"
     if p.is_file():
         try:
             return json.loads(p.read_text(encoding="utf-8"))
@@ -158,6 +155,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = self.path.split("?", 1)[0].rstrip("/") or "/"
         if path in ("/", "/dashboard", "/index.html"):
+            if sys.platform == "darwin" and _bridge_up():
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{BRIDGE_PORT}/")
+                self.end_headers()
+                return
             self._send(200, HTML_PATH.read_bytes(), "text/html; charset=utf-8")
             return
 
@@ -184,6 +186,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": "bridge offline"}, code=503)
 
     def do_POST(self) -> None:
+        if sys.platform == "darwin":
+            self._send_json({"ok": False, "error": "刷新页面进入实时面板后再操作。"}, code=403)
+            return
         length = int(self.headers.get("Content-Length", "0") or 0)
         body = self.rfile.read(length) if length > 0 else b"{}"
         proxied = _proxy("POST", self.path, body)

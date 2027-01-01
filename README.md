@@ -4,6 +4,8 @@
 
 # MelvorIdle2-MCP (`Melvor2-MCP`)
 
+**macOS 用户**请使用本分支的源码，按下方 [Apple Silicon 安装步骤](#macos) 启动。下列历史 Release 安装包面向 Windows。
+
 > **给 Melvor Idle 2 装上 AI 自主大脑** — 完整 MCP（Model Context Protocol）连接器、全离线知识库提取引擎、内置自主计划队列调度器与「羊皮手账 / 暗墨黄铜」双主题可视化监控面板。
 >
 > **Release Version**: `V0.0.7-0119a` · **[前往 Releases 下载压缩包](../../releases/tag/V0.0.7-0119a)**
@@ -45,6 +47,28 @@
    - 进档自动反射自检，若游戏 EA 更新导致内部结构变动，自动输出诊断报告与候选成员名至 `%APPDATA%\Games By Malcs\Melvor Idle 2\logs\melvor2_compat_report.json`，异常熔断优雅退场，**100% 保障游戏本体稳定不崩溃**。
 
 ---
+
+<a id="macos"></a>
+
+## 快速安装 Quick Start (macOS Apple Silicon)
+
+已在 Steam 版 Melvor Idle 2 `v0.11.9-alpha.7`（Godot 4.8、arm64）验证。支持离线存档、知识库、实时操控、自动挂机队列和监控面板。Mac 提供 28 个 MCP 工具，未启用 Windows 版的 3 个外部故障恢复工具。Intel Mac 尚未验证。
+
+1. 在 Steam 安装游戏，正常启动一次，保存并退出。安装 **.NET 10 SDK Arm64** 和 **uv**（或原生 Python 3.12+）。请勿用 Rosetta 运行安装脚本。
+2. 在仓库根目录运行 `./macos/Setup.command`。首次安装需要联网下载依赖，脚本会从本机游戏提取知识库并编译桥接。若游戏在其他 Steam 库中，改用以下命令，将路径替换为实际位置。
+
+   ```bash
+   MELVOR2_APP="/Volumes/Games/steamapps/common/Melvor Idle 2/Melvor2.app" ./macos/Setup.command
+   ```
+
+3. 将生成的 `mcp_config.local.json` 中的服务配置合并到 MCP 客户端。首次使用 Codex CLI 时也可以在仓库根目录执行 `codex mcp add melvor-idle-2 -- "$PWD/macos/mcp.sh"`。保留仓库目录，客户端会从这里启动。
+4. 保持 Steam 已登录，运行 `./macos/Launch.command`，手动进入存档后打开 [实时面板](http://127.0.0.1:17817/)。可先调用 `get_bridge_health` 和 `get_live_state` 核对角色，再用 `validate_plan` 检查计划。下发后请保持游戏运行、Mac 唤醒。游戏关闭时运行 `./macos/Dashboard.command` 可在端口 17818 查看离线数据。
+
+**数据与更新**
+
+- 安装脚本在 `~/Library/Application Support/MelvorIdle2-MCP/mac/` 创建本机临时签名的可执行副本和指向 Steam 资源的符号链接，原始 `Melvor2.app` 保持不变。启动器会为每个已有的 Steam 存档保留一份首次备份，位于该目录下的 `backup/`。请勿分享本地密钥、存档、启动目录或游戏资源。
+- 桥接与原版共用 `~/Library/Application Support/Games By Malcs/Melvor Idle 2/` 下的存档。不要同时打开两个实例。要恢复原版，先退出桥接版，再从 Steam 正常启动。游戏或桥接升级后，请退出游戏，确认版本兼容并重新运行安装脚本。
+- 开发者可在安装后执行 `.venv/bin/python -m macos.smoke_test`。测试使用空场景、临时数据目录和独立端口 17819，检查存档解压、访问限制和 MCP 计划控制。
 
 ## 快速安装 Quick Start (Windows)
 

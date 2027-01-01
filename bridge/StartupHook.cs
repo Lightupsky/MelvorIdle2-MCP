@@ -56,7 +56,11 @@ namespace Melvor2Bridge
 {
     internal static class Bridge
     {
+#if MELVOR_MAC
+        public static readonly int Port = MacBridge.Port;
+#else
         public const int Port = 17817;
+#endif
         public const string BridgeVersion = "2.7.0";
 
         private static WeakReference _gameRef;
@@ -74,12 +78,10 @@ namespace Melvor2Bridge
         {
             try
             {
-                // Start the autonomous background plan scheduler thread
-                PlanScheduler.StartBackgroundLoop();
-
                 var listener = new HttpListener();
                 listener.Prefixes.Add("http://127.0.0.1:" + Port + "/");
                 listener.Start();
+                PlanScheduler.StartBackgroundLoop();
                 Log("listening on 127.0.0.1:" + Port + " (v" + BridgeVersion + ")");
 
                 while (true)
@@ -100,6 +102,17 @@ namespace Melvor2Bridge
         {
             try
             {
+                var path = ctx.Request.Url.AbsolutePath.TrimEnd('/');
+#if MELVOR_MAC
+                ctx.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+                ctx.Response.Headers["Cache-Control"] = "no-store";
+                if (!MacBridge.Allow(ctx.Request, path))
+                {
+                    ctx.Response.StatusCode = 403;
+                    Respond(ctx, Serialize(new { ok = false, error = "Forbidden" }));
+                    return;
+                }
+#else
                 ctx.Response.Headers["Access-Control-Allow-Origin"] = "*";
                 ctx.Response.Headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
                 ctx.Response.Headers["Access-Control-Allow-Headers"] = "Content-Type";
@@ -110,7 +123,7 @@ namespace Melvor2Bridge
                     return;
                 }
 
-                var path = ctx.Request.Url.AbsolutePath.TrimEnd('/');
+#endif
                 if (string.IsNullOrEmpty(path) || path == "/dashboard" || path == "/index.html")
                 {
                     RespondHtml(ctx, LoadEmbeddedDashboard());
@@ -1050,9 +1063,13 @@ namespace Melvor2Bridge
         {
             get
             {
+#if MELVOR_MAC
+                var dir = MacBridge.DataFolder;
+#else
                 var dir = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                     "Games By Malcs", "Melvor Idle 2");
+#endif
                 Directory.CreateDirectory(dir);
                 return dir;
             }
