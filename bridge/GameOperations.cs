@@ -1654,6 +1654,114 @@ namespace Melvor2Bridge
         // Passive Skills: Farming & Ranching
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// Reads a boolean capability of a passive plot (CanPlant / CanWater /
+        /// CanHarvest / CanPurchase).
+        ///
+        /// On Melvor Idle 2 v0.11.9-alpha these are exposed as *methods*, not
+        /// properties, so Bridge.Prop(plot, "CanPlant") returned null and every
+        /// farming operation silently did nothing (planting 0 plots, buying 0
+        /// plots, harvesting 0 plots).
+        ///
+        /// Tries the property first, then the method. When neither is
+        /// readable it returns true and lets the game perform the final
+        /// validation, so a refusal surfaces as a caught exception instead of
+        /// a silently skipped plot.
+        /// </summary>
+        private static bool PlotFlag(object plot, string name)
+        {
+            if (plot == null) return false;
+            var type = plot.GetType();
+            try
+            {
+                var prop = type.GetProperty(name);
+                if (prop != null && prop.CanRead && prop.PropertyType == typeof(bool))
+                {
+                    var value = prop.GetValue(plot);
+                    if (value is bool b) return b;
+                }
+            }
+            catch { /* fall through to the method form */ }
+            try
+            {
+                var method = type.GetMethod(name, Type.EmptyTypes);
+                if (method != null && method.ReturnType == typeof(bool))
+                {
+                    var value = method.Invoke(plot, null);
+                    if (value is bool b) return b;
+                }
+            }
+            catch { /* fall through to the permissive default */ }
+            return true;
+        }
+
+        /// <summary>
+        /// Invokes a parameterless plot action (Plant / Water / Harvest /
+        /// Purchase) and reports whether the game accepted it.
+        /// </summary>
+        private static bool TryPlotAction(object plot, string method, out bool completed)
+        {
+            completed = false;
+            if (plot == null) return false;
+            try
+            {
+                var target = plot.GetType().GetMethod(method, Type.EmptyTypes);
+                if (target == null) return false;
+                target.Invoke(plot, null);
+                completed = true;
+                return true;
+            }
+            catch
+            {
+                completed = false;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Invokes a plot method with one argument and reports whether the game
+        /// accepted the call.
+        /// </summary>
+        private static bool TryPlotAction(object plot, string method, object argument, out bool completed)
+        {
+            completed = false;
+            if (plot == null) return false;
+            try
+            {
+                var target = plot.GetType().GetMethod(method, new[] { argument?.GetType() });
+                if (target == null) return false;
+                target.Invoke(plot, new[] { argument });
+                completed = true;
+                return true;
+            }
+            catch
+            {
+                completed = false;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Invokes a plot method that returns a boolean and reports the result.
+        /// Falls back to <paramref name="fallback"/> when the method is missing
+        /// or throws.
+        /// </summary>
+        private static bool InvokePlotBool(object plot, string method, bool fallback = true)
+        {
+            if (plot == null) return fallback;
+            try
+            {
+                var target = plot.GetType().GetMethod(method, Type.EmptyTypes);
+                if (target == null || target.ReturnType != typeof(bool)) return fallback;
+                var value = target.Invoke(plot, null);
+                return value is bool b ? b : fallback;
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
         private static Dictionary<string, object> OpFarmingHarvestAll(object game, JsonElement p)
         {
             string catFilter = GetStr(p, "category");
@@ -1665,10 +1773,9 @@ namespace Melvor2Bridge
                 foreach (var plot in Bridge.EnumerateDictionaryValues(Bridge.Prop(farm, "ActivePlots")))
                 {
                     if (!MatchesFarmingCategory(plot, catFilter)) continue;
-                    if (Bridge.Prop(plot, "CanHarvest") is bool ch && ch)
+                    if (PlotFlag(plot, "CanHarvest"))
                     {
-                        plot.GetType().GetMethod("Harvest", Type.EmptyTypes)?.Invoke(plot, null);
-                        count++;
+                        if (TryPlotAction(plot, "Harvest", out bool done) && done) count++;
                     }
                 }
                 return count;
@@ -1695,16 +1802,12 @@ namespace Melvor2Bridge
                 {
                     if (!MatchesFarmingCategory(plot, effectiveCat)) continue;
                     if (!(Bridge.Prop(plot, "IsPurchased") is bool isp && isp)) continue;
-                    if (Bridge.Prop(plot, "CanHarvest") is bool ch && ch)
-                        plot.GetType().GetMethod("Harvest", Type.EmptyTypes)?.Invoke(plot, null);
-                    if (!(Bridge.Prop(plot, "CanPlant") is bool cp && cp)) continue;
-                    plot.GetType().GetMethod("SelectRecipe")?.Invoke(plot, new[] { recipe });
-                    var canPlantSel = plot.GetType().GetMethod("CanPlantSelectedRecipe")?.Invoke(plot, null);
-                    if (canPlantSel is bool ok && ok)
-                    {
-                        plot.GetType().GetMethod("Plant", Type.EmptyTypes)?.Invoke(plot, null);
-                        count++;
-                    }
+                    if (PlotFlag(plot, "CanHarvest"))
+                        TryPlotAction(plot, "Harvest", out _);
+                    if (!PlotFlag(plot, "CanPlant")) continue;
+                    if (!TryPlotAction(plot, "SelectRecipe", recipe, out bool recipeSelected) || !recipeSelected) continue;
+                    if (!InvokePlotBool(plot, "CanPlantSelectedRecipe")) continue;
+                    if (TryPlotAction(plot, "Plant", out bool planted) && planted) count++;
                 }
                 return count;
             });
@@ -1722,10 +1825,9 @@ namespace Melvor2Bridge
                 foreach (var plot in Bridge.EnumerateDictionaryValues(Bridge.Prop(farm, "ActivePlots")))
                 {
                     if (!MatchesFarmingCategory(plot, catFilter)) continue;
-                    if (Bridge.Prop(plot, "CanWater") is bool cw && cw)
+                    if (PlotFlag(plot, "CanWater"))
                     {
-                        plot.GetType().GetMethod("Water", Type.EmptyTypes)?.Invoke(plot, null);
-                        count++;
+                        if (TryPlotAction(plot, "Water", out bool done) && done) count++;
                     }
                 }
                 return count;
@@ -1746,9 +1848,9 @@ namespace Melvor2Bridge
                 {
                     if (count >= maxCount) break;
                     if (!MatchesFarmingCategory(plot, catFilter)) continue;
-                    if (Bridge.Prop(plot, "CanPurchase") is bool cp && cp)
+                    if (PlotFlag(plot, "CanPurchase"))
                     {
-                        plot.GetType().GetMethod("Purchase", Type.EmptyTypes)?.Invoke(plot, null);
+                        TryPlotAction(plot, "Purchase", out _);
                         if (Bridge.Prop(plot, "IsPurchased") is bool isp && isp) count++;
                     }
                 }
