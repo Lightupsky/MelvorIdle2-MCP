@@ -1804,7 +1804,8 @@ namespace Melvor2Bridge
                     if (!(Bridge.Prop(plot, "IsPurchased") is bool isp && isp)) continue;
                     if (PlotFlag(plot, "CanHarvest"))
                         TryPlotAction(plot, "Harvest", out _);
-                    if (!PlotFlag(plot, "CanPlant")) continue;
+                    // NOTE: ActiveFarmingPlot.CanPlant 需要先 SelectedRecipe != null，
+                    // 而 SelectedRecipe 由 SelectRecipe() 设置；必须在检查前先选种。
                     if (!TryPlotAction(plot, "SelectRecipe", recipe, out bool recipeSelected) || !recipeSelected) continue;
                     if (!InvokePlotBool(plot, "CanPlantSelectedRecipe")) continue;
                     if (TryPlotAction(plot, "Plant", out bool planted) && planted) count++;
