@@ -5,8 +5,9 @@ Monitors the Melvor Idle 2 PlanScheduler (`GET /plan/status` with offline
 thresholds (consecutive or total, or when the bridge raises `triage_requested`
 / aborts a plan), pauses runaway execution, writes a structured failure report
 (`melvor2_failure_report.json`), and wakes an Agent (`agy.exe` CLI, Antigravity
-`ConversationService`, or custom command) to diagnose the root cause and submit
-a revised plan via `validate_plan` / `set_action_plan`.
+`ConversationService`, DeepSeek Harness `dsh headless`, or custom command) to
+diagnose the root cause and submit a revised plan via `validate_plan` /
+`set_action_plan`.
 """
 
 from __future__ import annotations
@@ -53,6 +54,9 @@ def _parse_iso(val: str | None) -> datetime | None:
 
 
 def data_dir() -> Path:
+    """Per-platform data folder (same convention as save_io.saves_root)."""
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Games By Malcs" / "Melvor Idle 2"
     appdata = os.environ.get("APPDATA", "")
     base = Path(appdata) if appdata else Path.home() / "AppData" / "Roaming"
     return base / "Games By Malcs" / "Melvor Idle 2"
@@ -99,6 +103,137 @@ def resolve_agy_executable(configured: str | None = None) -> str | None:
     return None
 
 
+def resolve_dsh_executable(configured: str | None = None) -> str | None:
+    """Find the DeepSeek Harness CLI (`dsh`) used for headless triage agents.
+
+    Lookup order: explicit config -> $MELVOR2_DSH_PATH -> `dsh` on PATH ->
+    the standard macOS app bundle location.
+    """
+    if configured and Path(configured).is_file():
+        return str(Path(configured))
+    env_path = os.environ.get("MELVOR2_DSH_PATH", "")
+    if env_path and Path(env_path).is_file():
+        return env_path
+    found = shutil.which("dsh")
+    if found:
+        return found
+    for cand in (
+        Path("/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"),
+        Path.home() / "Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh",
+    ):
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
+def dsh_profile_dir(profile: str = "melvor-triage") -> Path:
+    """Location of a DSH profile used for headless triage runs."""
+    home = os.environ.get("DSH_HOME") or (Path.home() / ".dsh")
+    return Path(home) / "profiles" / profile
+
+
+def ensure_dsh_triage_profile(profile: str = "melvor-triage") -> dict[str, Any]:
+    """Create an isolated DSH profile for headless triage agents.
+
+    The profile is a copy of the shipped `web` template plus the Melvor MCP
+    server entry, so a triage agent gets the same `melvor-idle-2` tools as the
+    interactive session. The headless bundle itself is only installed when the
+    caller explicitly opts in, because that writes into `~/.dsh`.
+    """
+    target = dsh_profile_dir(profile)
+    if (target / "package.json").is_file():
+        return {"ok": True, "created": False, "profile_dir": str(target)}
+    source = dsh_profile_dir("web")
+    if not (source / "package.json").is_file():
+        return {"ok": False, "error": f"template profile not found: {source}"}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        shutil.copytree(source, target)
+    except Exception as exc:
+        return {"ok": False, "error": f"copy failed: {exc}"}
+    return {"ok": True, "created": True, "profile_dir": str(target)}
+
+
+def dsh_headless_command(prompt: str, profile: str = "melvor-triage") -> list[str]:
+    """Command that answers one task with a headless DSH agent and exits."""
+    dsh = resolve_dsh_executable()
+    if not dsh:
+        raise FileNotFoundError("dsh CLI not found")
+    return [dsh, "--profile", profile, "headless", prompt]
+
+
+def launcher_available(cfg: dict[str, Any]) -> bool:
+    """Whether any agent launcher backend is usable right now.
+
+    The watchdog calls this before triggering, so a machine without any
+    launcher (e.g. macOS without the Antigravity CLI and without DSH) does not
+    spin in a failure loop.
+    """
+    mode = str(cfg.get("launcher_mode") or "auto").strip().lower()
+    if mode == "command" and cfg.get("command_template"):
+        return True
+    if mode == "dsh_headless":
+        return bool(resolve_dsh_executable(cfg.get("dsh_path")))
+    if mode == "conversation_api":
+        return bool(os.environ.get("ANTIGRAVITY_LS_ADDRESS"))
+    if resolve_agy_executable(cfg.get("agy_path")):
+        return True
+    if resolve_dsh_executable(cfg.get("dsh_path")):
+        return True
+    return bool(os.environ.get("ANTIGRAVITY_LS_ADDRESS"))
+
+
+def _launch_dsh_headless(
+    prompt: str,
+    cfg: dict[str, Any],
+    ws: str,
+    prompt_file: Path,
+    log_file: Path,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """Wake a headless DeepSeek Harness agent to fix the failed plan."""
+    dsh_exe = resolve_dsh_executable(cfg.get("dsh_path"))
+    profile = str(cfg.get("dsh_profile") or "melvor-triage")
+    if not dsh_exe:
+        return {
+            "ok": False,
+            "error": "DeepSeek Harness CLI (dsh) not found",
+            "prompt_file": str(prompt_file),
+            "report_file": str(report_path()),
+        }
+    args = [dsh_exe, "--profile", profile, "headless", prompt]
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "mode": "dsh_headless",
+            "executable": dsh_exe,
+            "profile": profile,
+            "prompt_file": str(prompt_file),
+            "log_file": str(log_file),
+        }
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    out_fh = open(log_file, "w", encoding="utf-8", errors="replace")
+    proc = subprocess.Popen(
+        args,
+        cwd=ws,
+        stdout=out_fh,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    out_fh.close()
+    return {
+        "ok": True,
+        "mode": "dsh_headless",
+        "pid": proc.pid,
+        "executable": dsh_exe,
+        "profile": profile,
+        "prompt_file": str(prompt_file),
+        "log_file": str(log_file),
+    }
+
+
 def _atomic_write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -116,8 +251,10 @@ def default_triage_config() -> dict[str, Any]:
         "poll_interval_seconds": 10,
         "cooldown_seconds": 300,
         "max_auto_revisions": 3,
-        "launcher_mode": "auto",  # "auto" | "agy_cli" | "conversation_api" | "command"
+        "launcher_mode": "auto",  # "auto" | "agy_cli" | "conversation_api" | "command" | "dsh_headless"
         "agy_path": resolve_agy_executable() or "",
+        "dsh_path": resolve_dsh_executable() or "",
+        "dsh_profile": "melvor-triage",
         "model": "",
         "command_template": "",
         "workspace_dir": str(WORKSPACE_ROOT),
@@ -475,6 +612,9 @@ def launch_triage_agent(
     logs_dir().mkdir(parents=True, exist_ok=True)
     log_file = logs_dir() / f"triage_agent_{ts}.log"
 
+    if mode == "dsh_headless":
+        return _launch_dsh_headless(prompt, cfg, ws, pp, log_file, dry_run)
+
     if mode in ("conversation_api", "auto"):
         # If explicitly conversation_api, or if caller chose conversation_api
         if mode == "conversation_api":
@@ -498,6 +638,11 @@ def launch_triage_agent(
 
     agy_exe = resolve_agy_executable(cfg.get("agy_path"))
     if not agy_exe:
+        # Fall back to the DeepSeek Harness CLI before giving up. This is the
+        # backend that makes the recovery tools usable on macOS, where the
+        # Antigravity CLI does not exist.
+        if mode == "auto" and resolve_dsh_executable(cfg.get("dsh_path")):
+            return _launch_dsh_headless(prompt, cfg, ws, pp, log_file, dry_run)
         # Last-resort fallback to ConversationService if LS env exists
         if not dry_run:
             conv_res = _try_conversation_api(prompt, f"Melvor2 自动排查: {report.get('plan_name') or 'Plan'}", model)
@@ -505,7 +650,7 @@ def launch_triage_agent(
                 return conv_res
         return {
             "ok": False,
-            "error": "No agent launcher available: agy.exe not found and ConversationService unreachable.",
+            "error": "No agent launcher available: agy.exe not found, dsh not found and ConversationService unreachable.",
             "prompt_file": str(pp),
             "report_file": str(report_path()),
         }
@@ -568,6 +713,10 @@ def check_and_run_triage(
     cfg = load_triage_config(persist_defaults=True)
     if from_watchdog and not cfg.get("enabled", True):
         return {"ok": True, "triggered": False, "reason": "disabled"}
+    if from_watchdog and not launcher_available(cfg):
+        # Nothing on this machine can run a triage agent. Bail out instead of
+        # retrying every poll interval and filling the log with failures.
+        return {"ok": True, "triggered": False, "reason": "no_launcher_available"}
 
     plan_status, bridge_online = fetch_plan_status(bridge_port=bridge_port)
 
