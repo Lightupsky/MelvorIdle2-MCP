@@ -1117,11 +1117,10 @@ def trigger_agent_triage(force: bool = False, dry_run: bool = False) -> str:
 
 
 def main() -> None:
-    if sys.platform == "darwin":
-        # Do not launch external troubleshooting agents from the Mac bridge.
-        mcp.disable(names={"get_failure_recovery_status", "configure_failure_recovery", "trigger_agent_triage"})
-    else:
-        start_watchdog_in_background(bridge_port=BRIDGE_PORT)
+    # The failure-recovery tools are available on every platform. On macOS the
+    # triage agent is launched through DeepSeek Harness' own `dsh headless`
+    # CLI instead of the Windows-only Antigravity `agy.exe`.
+    start_watchdog_in_background(bridge_port=BRIDGE_PORT)
     mcp.run()
 
 
